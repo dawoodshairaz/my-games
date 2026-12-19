@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px; padding: 12px;
+    background: #2e2a26; color: #f0e6d2; font-family: Arial, Helvetica, sans-serif;
+  }
+  canvas { width: min(96vw, 520px); height: auto; border-radius: 8px; touch-action: manipulation; }
+  .bar { display: flex; gap: 10px; }
+  button {
+    font-size: 16px; padding: 10px 18px; border: 0; border-radius: 10px;
+    background: #5b3a29; color: #f0e6d2; cursor: pointer; touch-action: manipulation;
+  }
+  button:hover { background: #7a4e37; }
+  button:focus-visible { outline: 3px solid #f7f769; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .bar { flex-wrap: wrap; justify-content: center; }
+  #online { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(8, 24, 44, .9); }
+  #online .card { width: min(100%, 380px); display: flex; flex-direction: column; gap: 12px; text-align: center; background: #1f3b5c; padding: 22px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #online h2 { margin: 0; font-size: 24px; color: #ffd93b; }
+  #online p { margin: 0; font-size: 15px; color: #cfe3f7; min-height: 1.2em; }
+  #online .row { display: flex; gap: 8px; }
+  #online input { flex: 1; min-width: 0; font: inherit; font-size: 20px; text-align: center; letter-spacing: 3px; padding: 10px; border-radius: 10px; border: 2px solid #3b82f6; background: #0d1b2e; color: #fff; }
+  #online input[readonly] { font-size: 13px; letter-spacing: 0; }
+  #online button { background: #3b82f6; } #createBtn { background: #22b573; font-size: 18px; } #copyBtn { background: #f59e0b; } #backBtn { background: #5b3a29; }
+  #codeBig { font-size: 46px; font-weight: 800; letter-spacing: 8px; color: #ffd93b; }
+</style>
+</head>
+<body>
+  <canvas id="c" width="520" height="560" aria-label="Chess board"></canvas>
+  <div class="bar">
+    <button id="menuBtn">Menu</button>
+    <button id="soundBtn">Sound: on</button>
+    <button id="flipBtn" hidden>Flip board: on</button>
+    <button id="resignBtn" hidden>Resign</button>
+    <button id="rematchBtn" hidden>Rematch</button>
+  </div>
+  <div id="online" hidden>
+    <div class="card">
+      <h2>Play a friend online</h2>
+      <p id="onMsg"></p>
+      <div id="onStart">
+        <button id="createBtn">Create a game</button>
+        <p style="margin:12px 0 8px">or join your friend's game:</p>
+        <div class="row"><input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Game code"><button id="joinBtn">Join</button></div>
+      </div>
+      <div id="onWait" hidden>
+        <div id="codeBig" aria-live="polite"></div>
+        <p>Send this code to your friend, or share this link:</p>
+        <div class="row"><input id="linkOut" readonly aria-label="Invite link"><button id="copyBtn">Copy</button></div>
+        <p style="margin-top:10px">Waiting for your friend to join...</p>
+      </div>
+      <button id="backBtn">Back</button>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const W = 520, H = 560, OX = 60, OY = 80, S = 50;
+const SYM = { K: "♚", Q: "♛", R: "♜", B: "♝", N: "♞", P: "♟" };
+const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
+const ORTH = [[1,0],[-1,0],[0,1],[0,-1]], DIAG = [[1,1],[1,-1],[-1,1],[-1,-1]];
+const JUMPS = [[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const INF = 1e9;
+
+// menu buttons: [label, value, centre y]
+const BOTS = [["Beginner", "beginner", 250], ["Mid", "mid", 330], ["Advanced", "advanced", 410]];
+const SIDES = [["Play as White", "w", 270], ["Play as Black", "b", 350]];
+const PROMOS = [["Queen", "Q"], ["Rook", "R"], ["Bishop", "B"], ["Knight", "N"]];
+
+const MODES = [["Play the computer", "bot", 250, "#2f7de1"], ["Two players, one device", "local", 330, "#22b573"], ["Play a friend online", "online", 410, "#f59e0b"]];
+let mode = "bot", view = "w", autoFlip = true, promoColour = "w";   // view = which colour is at the bottom of the screen
+let screen = "mode";                // "mode", "menu" (pick a bot), "side", "online", "game" or "promo"
+let botName = "", botLevel = "", human = "w", botColour = "b";
+let board, turn, selected, moves, status, over, last, pending;
+const controls = colour => mode === "local" || colour === human;      // may you move this colour?
+const sideName = c => c === "w" ? "White" : "Black";
+const rival = () => mode === "bot" ? botName : "Your friend";
+const turnText = () => mode === "local" ? sideName(turn) + "'s turn"
+  : turn === human ? "Your turn" : mode === "bot" ? botName + " is thinking..." : "Your friend's turn";
+
+// ---------- sounds: only when something happens ----------
+const SND = {
+  select: [[880, .05]], pawn: [[330, .05], [262, .05]], move: [[220, .07], [180, .05]],
+  capture: [["noise", .06], [150, .12]], check: [[880, .1], [0, .05], [880, .1]],
+  promotion: [[523, .08], [659, .08], [784, .08], [1047, .08], [1319, .25]],
+  blocked: [[130, .15]], start: [[392, .12], [523, .12], [659, .12], [784, .35]],
+  checkmate: [[110, .15], [[147, 185, 220], .7]],
+  win: [[523, .15], [659, .15], [784, .15], [1047, .6]],
+  lose: [[392, .25], [349, .25], [330, .25], [262, .8]],
+};
+let ac = null, muted = false;
+function play(notes) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    let t = ac.currentTime;
+    for (const [pitch, len] of notes) {
+      const out = ac.createGain();
+      out.gain.setValueAtTime(0.18, t);
+      out.gain.linearRampToValueAtTime(0, t + len);
+      out.connect(ac.destination);
+      if (pitch === "noise") {
+        const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate);
+        buf.getChannelData(0).forEach((v, i, a) => { a[i] = Math.random() * 2 - 1; });
+        const src = ac.createBufferSource();
+        src.buffer = buf; src.connect(out); src.start(t);
+      } else if (pitch) {
+        const list = [].concat(pitch);
+        out.gain.setValueAtTime(0.18 / list.length, t);
+        for (const f of list) {
+          const o = ac.createOscillator();
+          o.frequency.value = f; o.connect(out); o.start(t); o.stop(t + len);
+        }
+      }
+      t += len;
+    }
+  } catch (e) { /* no sound available, the game still works */ }
+}
+
+// ---------- chess rules ----------
+function newGame() {
+  const back = "RNBQKBNR".split("");
+  board = [back.map(p => "w" + p), Array(8).fill("wP"),
+           ...Array.from({ length: 4 }, () => Array(8).fill("")),
+           Array(8).fill("bP"), back.map(p => "b" + p)];
+  turn = "w"; selected = null; moves = []; over = false; last = null;
+  view = mode === "local" ? "w" : human;
+  status = turnText();
+}
+
+const onBoard = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+
+function pieceMoves(row, col) {
+  const colour = board[row][col][0], kind = board[row][col][1], out = [];
+  if (kind === "P") {
+    const step = colour === "w" ? 1 : -1, start = colour === "w" ? 1 : 6;
+    if (onBoard(row + step, col) && !board[row + step][col]) {
+      out.push([row + step, col]);
+      if (row === start && !board[row + 2 * step][col]) out.push([row + 2 * step, col]);
+    }
+    for (const side of [-1, 1]) {
+      const r = row + step, c = col + side;
+      if (onBoard(r, c) && board[r][c] && board[r][c][0] !== colour) out.push([r, c]);
+    }
+    return out;
+  }
+  const dirs = { R: ORTH, B: DIAG, N: JUMPS, Q: [...ORTH, ...DIAG], K: [...ORTH, ...DIAG] }[kind];
+  for (const [dr, dc] of dirs) {
+    let r = row + dr, c = col + dc;
+    while (onBoard(r, c)) {
+      if (board[r][c] && board[r][c][0] === colour) break;
+      out.push([r, c]);
+      if (board[r][c] || kind === "N" || kind === "K") break;
+      r += dr; c += dc;
+    }
+  }
+  return out;
+}
+
+function inCheck(colour) {
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = board[r][c];
+    if (p && p[0] !== colour && pieceMoves(r, c).some(([a, b]) => board[a][b] === colour + "K")) return true;
+  }
+  return false;
+}
+
+function apply(r0, c0, r1, c1, promote = "Q") {
+  const saved = [board[r0][c0], board[r1][c1]];
+  board[r1][c1] = board[r0][c0]; board[r0][c0] = "";
+  if (board[r1][c1][1] === "P" && (r1 === 0 || r1 === 7)) board[r1][c1] = board[r1][c1][0] + promote;
+  return saved;
+}
+function undo(r0, c0, r1, c1, saved) { board[r0][c0] = saved[0]; board[r1][c1] = saved[1]; }
+
+function legalMoves(row, col) {
+  const colour = board[row][col][0];
+  return pieceMoves(row, col).filter(([r, c]) => {
+    const saved = apply(row, col, r, c);
+    const ok = !inCheck(colour);
+    undo(row, col, r, c, saved);
+    return ok;
+  });
+}
+
+function allLegal(colour) {
+  const out = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+    if (board[r][c] && board[r][c][0] === colour)
+      for (const [a, b] of legalMoves(r, c)) out.push([r, c, a, b]);
+  return out;
+}
+
+function makeMove(m, promote) {
+  const [r0, c0, r1, c1] = m;
+  const mover = turn, victim = board[r1][c1], kind = board[r0][c0][1];
+  const promoted = kind === "P" && (r1 === 0 || r1 === 7);
+  apply(r0, c0, r1, c1, promote || "Q");
+  last = m;
+  turn = turn === "w" ? "b" : "w";
+
+  if (!allLegal(turn).length) {
+    over = true;
+    if (inCheck(turn)) {
+      const iWon = mode === "local" || mover === human;
+      status = mode === "local" ? sideName(mover) + " wins!" : iWon ? "You won!" : rival() + " wins!";
+      play(SND.checkmate);
+      setTimeout(() => play(iWon ? SND.win : SND.lose), 900);
+    } else status = "Stalemate: draw";
+  } else if (inCheck(turn)) {
+    status = "Check! " + turnText();
+    play(SND.check);
+  } else {
+    status = turnText();
+    play(promoted ? SND.promotion : victim ? SND.capture : kind === "P" ? SND.pawn : SND.move);
+  }
+  updateBar();
+}
+
+// ---------- the bots ----------
+function evaluate(colour, positional) {
+  let total = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = board[r][c];
+    if (!p) continue;
+    let v = VAL[p[1]];
+    if (positional) {
+      if ("NBP".includes(p[1])) v += 12 - 4 * Math.max(Math.abs(r - 3.5), Math.abs(c - 3.5));
+      if (p[1] === "P") v += 4 * (p[0] === "w" ? r : 7 - r);
+    }
+    total += p[0] === colour ? v : -v;
+  }
+  return Math.round(total);
+}
+
+function search(depth, alpha, beta, colour, positional) {
+  if (!depth) return evaluate(colour, positional);
+  const other = colour === "w" ? "b" : "w", opts = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
+    if (board[r][c] && board[r][c][0] === colour)
+      for (const [a, b] of pieceMoves(r, c)) opts.push([r, c, a, b]);
+  const worth = m => board[m[2]][m[3]] ? VAL[board[m[2]][m[3]][1]] : 0;
+  opts.sort((x, y) => worth(y) - worth(x));          // captures first = faster search
+  let best = -INF;
+  for (const m of opts) {
+    if (board[m[2]][m[3]] === other + "K") return 50000 + depth;   // capturing the king wins
+    const saved = apply(...m);
+    const score = -search(depth - 1, -beta, -alpha, other, positional);
+    undo(...m, saved);
+    best = Math.max(best, score);
+    alpha = Math.max(alpha, best);
+    if (alpha >= beta) break;
+  }
+  return best > -INF ? best : 0;
+}
+
+function chooseBotMove() {
+  const options = allLegal(botColour);
+  for (const m of options) {                          // every bot wants to win: take a checkmate
+    const saved = apply(...m);
+    const won = inCheck(human) && !allLegal(human).length;
+    undo(...m, saved);
+    if (won) return m;
+  }
+  if (botLevel === "beginner") return options[Math.floor(Math.random() * options.length)];
+
+  const depth = botLevel === "mid" ? 2 : 3, positional = botLevel === "advanced";
+  let best = -INF, bestMoves = [];
+  for (const m of options) {
+    const saved = apply(...m);
+    const score = -search(depth - 1, -INF, best === -INF ? INF : -(best - 1), human, positional);
+    undo(...m, saved);
+    if (score > best) { best = score; bestMoves = [m]; }
+    else if (score === best) bestMoves.push(m);
+  }
+  return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}
+
+function botTurn() {
+  if (mode !== "bot" || screen !== "game" || over || turn !== botColour) return;
+  makeMove(chooseBotMove());
+  draw();
+}
+
+// ---------- drawing ----------
+const square = (row, col) => view === "w" ? [OX + col * S, OY + (7 - row) * S] : [OX + (7 - col) * S, OY + row * S];
+function fromXY(x, y) {
+  const sc = Math.floor((x - OX) / S), sr = Math.floor((y - OY) / S);
+  if (sc < 0 || sc > 7 || sr < 0 || sr > 7) return null;
+  return view === "w" ? [7 - sr, sc] : [sr, 7 - sc];
+}
+
+function text(str, x, y, size, colour = "#f0e6d2", weight = "bold") {
+  g.fillStyle = colour; g.textAlign = "center"; g.textBaseline = "middle";
+  g.font = `${weight} ${size}px Arial`;
+  g.fillText(str, x, y);
+}
+function button(cy, colour, label, textColour = "black") {
+  g.fillStyle = colour; g.fillRect(W / 2 - 120, cy - 30, 240, 60);
+  let size = 20;                                            // make long labels a little smaller so they fit
+  g.font = `bold ${size}px Arial`;
+  while (size > 12 && g.measureText(label).width > 216) { size--; g.font = `bold ${size}px Arial`; }
+  text(label, W / 2, cy, size, textColour);
+}
+
+function drawModes() {
+  g.fillStyle = "#2e2a26"; g.fillRect(0, 0, W, H);
+  text("Chess", W / 2, 120, 38);
+  text("How do you want to play?", W / 2, 180, 20);
+  for (const [label, key, y, colour] of MODES) button(y, colour, label);
+}
+
+function drawMenu() {
+  g.fillStyle = "#2e2a26"; g.fillRect(0, 0, W, H);
+  text("Chess", W / 2, 120, 38);
+  text("Choose your opponent", W / 2, 180, 20);
+  const colours = { beginner: "#8fd16a", mid: "#f2d94e", advanced: "#e8806a" };
+  for (const [name, level, y] of BOTS) button(y, colours[level], name);
+}
+
+function drawSideMenu() {
+  g.fillStyle = "#2e2a26"; g.fillRect(0, 0, W, H);
+  text("Choose your side", W / 2, 150, 28);
+  text("Opponent: " + botName, W / 2, 195, 15, "#c9b99a", "normal");
+  button(270, "#f5f5f5", "Play as White");
+  button(350, "#3a3a3a", "Play as Black", "white");
+}
+
+// Each piece is made once as a small picture. We use the glyph only as a shape (its see-through
+// parts), then paint that shape in OUR colour, so every phone and browser shows the same colours.
+const PIECE_FONT = `${S * 0.7}px "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", serif`;
+const sprites = {};
+function sprite(p) {
+  if (sprites[p]) return sprites[p];
+  const glyph = SYM[p[1]] + "\uFE0E";
+  const paint = (colour, dx, dy) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const x = c.getContext("2d");
+    x.font = PIECE_FONT; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillStyle = "#000000";
+    x.fillText(glyph, S / 2 + dx, S / 2 + 2 + dy);
+    x.globalCompositeOperation = "source-in";   // keep only the shape, replace its colour
+    x.fillStyle = colour;
+    x.fillRect(0, 0, S, S);
+    return c;
+  };
+  const white = p[0] === "w";
+  const out = document.createElement("canvas");
+  out.width = out.height = S;
+  const o = out.getContext("2d");
+  for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5], [-1, -1], [1, 1], [-1, 1], [1, -1]])
+    o.drawImage(paint(white ? "#1a1a1a" : "#d8d8d8", dx, dy), 0, 0);   // thin outline
+  o.drawImage(paint(white ? "#ffffff" : "#111111", 0, 0), 0, 0);        // the piece itself
+  sprites[p] = out;
+  return out;
+}
+
+function draw() {
+  if (screen === "mode" || screen === "online") return drawModes();
+  if (screen === "menu") return drawMenu();
+  if (screen === "side") return drawSideMenu();
+
+  g.fillStyle = "#2e2a26"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#5b3a29"; g.fillRect(OX - 12, OY - 12, 424, 424);   // wooden frame
+
+  let checkAt = null;
+  if (inCheck(turn)) for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (board[r][c] === turn + "K") checkAt = [r, c];
+  const same = (a, b) => a && a[0] === b[0] && a[1] === b[1];
+
+  for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    const light = (row + col) % 2 === 1, here = [row, col];
+    let colour = light ? "#f0d9b5" : "#b58863";
+    if (last && (same(here, last.slice(0, 2)) || same(here, last.slice(2)))) colour = light ? "#cdd26a" : "#aaa23a";
+    if (moves.some(m => same(m, here)) && board[row][col]) colour = light ? "#e9a3a3" : "#d98080";
+    if (same(selected, here)) colour = light ? "#f7f769" : "#baca2b";
+    if (same(checkAt, here)) colour = "#e8686a";
+    const [x, y] = square(row, col);
+    g.fillStyle = colour; g.fillRect(x, y, S, S);
+  }
+
+  for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    const p = board[row][col], [x, y] = square(row, col), cx = x + S / 2, cy = y + S / 2;
+    if (p) {
+      g.drawImage(sprite(p), x, y);
+    } else if (moves.some(m => same(m, [row, col]))) {
+      g.fillStyle = "rgba(0, 0, 0, 0.2)";   // soft grey dot, the same on every square
+      g.beginPath(); g.arc(cx, cy, 8, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  for (let i = 0; i < 8; i++) {                       // a-h and 1-8 around the board
+    text("abcdefgh"[view === "w" ? i : 7 - i], OX + i * S + S / 2, OY + 8 * S + 24, 13, "#c9b99a", "normal");
+    text(String(view === "w" ? 8 - i : i + 1), OX - 28, OY + i * S + S / 2, 13, "#c9b99a", "normal");
+  }
+  text(status, W / 2, 42, 20);
+  const footer = mode === "local" ? "Two players, one device" : `You (${sideName(human)}) vs ${mode === "bot" ? botName : "your friend"}`;
+  text(footer, W / 2, H - 30, 14, "#c9b99a", "normal");
+
+  if (screen === "promo") {
+    g.fillStyle = "#1f1c19"; g.fillRect(95, 215, 330, 140);
+    text("Promote your pawn to:", W / 2, 240, 16);
+    PROMOS.forEach(([name, letter], i) => {
+      const x = 105 + i * 80;
+      g.fillStyle = i % 2 ? "#b58863" : "#f0d9b5"; g.fillRect(x, 260, 70, 85);
+      g.drawImage(sprite(promoColour + letter), x + 5, 268, 60, 60);
+      text(name, x + 35, 333, 12, "#222222");
+    });
+  }
+}
+
+// ---------- starting a game ----------
+function showMenu() { closeNet(); online.hidden = true; screen = "mode"; updateBar(); draw(); }
+
+function startGame(side) {                                  // against the computer
+  mode = "bot"; human = side; botColour = side === "w" ? "b" : "w";
+  screen = "game"; newGame(); updateBar(); draw(); play(SND.start);
+  if (human === "b") setTimeout(botTurn, 900);              // White (the bot) moves first
+}
+function startLocal() {                                     // two players, one device
+  mode = "local"; human = "w"; botName = "";
+  screen = "game"; newGame(); updateBar(); draw(); play(SND.start);
+}
+function startOnline(colour) {                              // two players, two devices
+  mode = "online"; human = colour; botName = "";
+  rematchMe = rematchThem = false; online.hidden = true;
+  screen = "game"; newGame(); updateBar(); draw(); play(SND.start);
+}
+
+function afterYourMove(m, promo) {
+  if (mode === "online") send({ t: "move", m, p: promo || null });
+  draw();
+  if (mode === "bot" && !over) setTimeout(botTurn, 400);    // short pause so you see your move
+  if (mode === "local" && autoFlip && !over) setTimeout(() => { view = turn; draw(); }, 450);   // turn the board for the next player
+}
+
+function updateBar() {
+  const inGame = screen === "game" || screen === "promo";
+  $("flipBtn").hidden = !(inGame && mode === "local");
+  $("resignBtn").hidden = !(inGame && mode === "online" && !over);
+  $("rematchBtn").hidden = !(inGame && mode === "online" && over && conn && conn.open);
+}
+
+const inButton = (x, y, cy) => x >= W / 2 - 120 && x <= W / 2 + 120 && y >= cy - 30 && y <= cy + 30;
+
+function handle(x, y) {
+  if (screen === "mode") {
+    for (const [label, key, cy] of MODES) if (inButton(x, y, cy)) {
+      if (key === "bot") { screen = "menu"; draw(); } else if (key === "local") startLocal(); else openOnline();
+    }
+    return;
+  }
+  if (screen === "menu") {
+    for (const [name, level, cy] of BOTS) if (inButton(x, y, cy)) { botName = name; botLevel = level; screen = "side"; draw(); }
+    return;
+  }
+  if (screen === "side") {
+    for (const [label, side, cy] of SIDES) if (inButton(x, y, cy)) startGame(side);
+    return;
+  }
+  if (screen === "promo") {
+    PROMOS.forEach(([name, letter], i) => {
+      const left = 105 + i * 80;
+      if (x >= left && x <= left + 70 && y >= 260 && y <= 345) { screen = "game"; makeMove(pending, letter); afterYourMove(pending, letter); }
+    });
+    return;
+  }
+  if (screen !== "game" || over) return;
+  if (!controls(turn)) { play(SND.blocked); return; }       // wait for the other player
+
+  const sq = fromXY(x, y);
+  if (!sq) return;
+  const [row, col] = sq;
+  if (moves.some(m => m[0] === row && m[1] === col)) {
+    const move = [...selected, row, col];
+    if (board[selected[0]][selected[1]][1] === "P" && (row === 0 || row === 7)) {
+      pending = move; promoColour = turn; screen = "promo"; selected = null; moves = []; draw();   // choose a piece
+      return;
+    }
+    makeMove(move); selected = null; moves = []; afterYourMove(move);
+    return;
+  }
+  if (board[row][col] && board[row][col][0] === turn) { selected = [row, col]; moves = legalMoves(row, col); play(SND.select); }
+  else { selected = null; moves = []; }
+  draw();
+}
+
+// ---------- playing a friend online (PeerJS joins the two devices directly) ----------
+const PREFIX = "dawood-chess-", ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+let peer = null, conn = null, isHost = false, rematchMe = false, rematchThem = false, joinTimer = null;
+const online = $("online");
+const newCode = () => Array.from({ length: 5 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("");
+const setMsg = t => { $("onMsg").textContent = t; };
+const noInternet = () => typeof Peer === "undefined";
+function onlineView(name) { $("onStart").hidden = name !== "start"; $("onWait").hidden = name !== "wait"; }
+
+function openOnline() {
+  closeNet(); screen = "online"; online.hidden = false; onlineView("start"); draw();
+  setMsg(noInternet() ? "Online play needs the internet. Check your connection and reload the page." : "Create a game and send the code to your friend, or join with their code.");
+}
+
+function closeNet() {                                       // forget the old connection without telling ourselves it "left"
+  clearTimeout(joinTimer);
+  const c = conn, p = peer;
+  conn = peer = null; isHost = false; rematchMe = rematchThem = false;
+  try { if (c) c.close(); } catch (e) { /* already closed */ }
+  try { if (p) p.destroy(); } catch (e) { /* already closed */ }
+}
+
+function send(msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) { /* the friend is gone */ } }
+
+function netError(err) {
+  const text = {
+    "peer-unavailable": "Game not found. Check the code and try again.",
+    "browser-incompatible": "This browser can't play online. Try Chrome, Safari or Firefox.",
+  }[err.type] || (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)
+    ? "Can't reach the connection service right now. Please try again in a moment."
+    : "Connection problem (" + err.type + "). Please try again.");
+  closeNet(); onlineView("start"); setMsg(text);
+}
+
+function createGame(attempt = 0) {
+  if (noInternet()) return setMsg("Online play needs the internet. Check your connection and reload the page.");
+  closeNet(); isHost = true; setMsg("Making your game...");
+  const code = newCode(), p = peer = new Peer(PREFIX + code);
+  p.on("open", () => {
+    if (p !== peer) return;
+    $("codeBig").textContent = code;
+    $("linkOut").value = location.href.split(/[?#]/)[0] + "?join=" + code;
+    onlineView("wait"); setMsg("");
+  });
+  p.on("connection", c => { if (p !== peer) return; if (conn) { c.close(); return; } conn = c; wire(c); });
+  p.on("error", err => { if (p !== peer) return; if (err.type === "unavailable-id" && attempt < 5) createGame(attempt + 1); else netError(err); });
+}
+
+function joinGame(raw) {
+  const code = raw.trim().toUpperCase();
+  if (code.length !== 5) return setMsg("Type the 5 letters of your friend's code.");
+  if (noInternet()) return setMsg("Online play needs the internet. Check your connection and reload the page.");
+  closeNet(); setMsg("Connecting...");
+  const p = peer = new Peer();
+  p.on("open", () => { if (p !== peer) return; conn = p.connect(PREFIX + code, { reliable: true, serialization: "json" }); wire(conn); });
+  p.on("error", err => { if (p === peer) netError(err); });
+  joinTimer = setTimeout(() => { if (p === peer && !(conn && conn.open)) { closeNet(); setMsg("Could not connect. Check the code and try again."); } }, 15000);
+}
+
+function wire(c) {
+  const ready = () => {
+    clearTimeout(joinTimer);
+    if (isHost) {                                           // the host flips a coin for the colours
+      const mine = Math.random() < 0.5 ? "w" : "b";
+      send({ t: "start", you: mine === "w" ? "b" : "w" });
+      startOnline(mine);
+    }
+  };
+  if (c.open) ready(); else c.on("open", ready);
+  c.on("data", msg => { if (c === conn) onData(msg); });
+  c.on("close", () => { if (c === conn) theyLeft(); });
+}
+
+function onData(msg) {
+  if (!msg || typeof msg !== "object") return;
+  if (msg.t === "start" && !isHost && (msg.you === "w" || msg.you === "b")) startOnline(msg.you);
+  else if (msg.t === "move" && screen === "game" && !over && turn !== human) {
+    const m = msg.m, ok = Array.isArray(m) && m.length === 4 && allLegal(turn).some(x => x.every((v, i) => v === m[i]));
+    if (!ok) return;                                        // only real, legal moves are accepted
+    makeMove(m, ["Q", "R", "B", "N"].includes(msg.p) ? msg.p : "Q");
+    draw();
+  } else if (msg.t === "resign" && screen === "game" && !over) {
+    over = true; status = "Your friend resigned. You won!"; play(SND.win); updateBar(); draw();
+  } else if (msg.t === "rematch" && over) {
+    rematchThem = true;
+    if (!rematchMe) { status = "Your friend wants a rematch"; draw(); }
+    maybeRematch();
+  }
+}
+
+function maybeRematch() {                                   // when both agree, the host starts a new game with the colours swapped
+  if (rematchMe && rematchThem && isHost) {
+    send({ t: "start", you: human });
+    startOnline(human === "w" ? "b" : "w");
+  }
+}
+
+function theyLeft() {
+  if (screen === "game" || screen === "promo") {
+    if (!over) { over = true; status = "Your friend left the game."; }
+    screen = "game"; selected = null; moves = []; updateBar(); draw();
+  } else setMsg("Your friend disconnected.");
+}
+
+$("createBtn").addEventListener("click", () => createGame());
+$("joinBtn").addEventListener("click", () => joinGame($("codeIn").value));
+$("codeIn").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+$("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("codeIn").value); });
+$("backBtn").addEventListener("click", showMenu);
+$("copyBtn").addEventListener("click", () => {
+  const link = $("linkOut").value;
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
+    () => { $("copyBtn").textContent = "Copied!"; setTimeout(() => { $("copyBtn").textContent = "Copy"; }, 1500); },
+    () => { $("linkOut").select(); });                      // if copying is blocked, select it so you can copy by hand
+});
+$("rematchBtn").addEventListener("click", () => {
+  if (!over) return;
+  rematchMe = true; send({ t: "rematch" });
+  status = rematchThem ? "Starting a new game..." : "Waiting for your friend to accept the rematch..."; draw();
+  maybeRematch();
+});
+let resignTimer = null;
+$("resignBtn").addEventListener("click", () => {            // press twice to resign, so it can't happen by accident
+  const b = $("resignBtn");
+  if (b.dataset.sure) {
+    clearTimeout(resignTimer); delete b.dataset.sure; b.textContent = "Resign";
+    send({ t: "resign" }); over = true; status = "You resigned. Your friend wins!"; play(SND.lose); updateBar(); draw();
+  } else {
+    b.dataset.sure = "1"; b.textContent = "Sure?";
+    resignTimer = setTimeout(() => { delete b.dataset.sure; b.textContent = "Resign"; }, 3000);
+  }
+});
+$("flipBtn").addEventListener("click", () => {
+  autoFlip = !autoFlip; $("flipBtn").textContent = "Flip board: " + (autoFlip ? "on" : "off");
+  if (autoFlip) view = turn; draw();
+});
+
+cv.addEventListener("pointerdown", event => {
+  const box = cv.getBoundingClientRect();
+  handle((event.clientX - box.left) * W / box.width, (event.clientY - box.top) * H / box.height);
+});
+$("menuBtn").addEventListener("click", showMenu);
+$("soundBtn").addEventListener("click", toggleSound);
+function toggleSound() { muted = !muted; $("soundBtn").textContent = "Sound: " + (muted ? "off" : "on"); }
+document.addEventListener("keydown", event => {
+  if (event.target.tagName === "INPUT") return;             // don't treat typing a code as a shortcut
+  if (event.key === "r" || event.key === "R") showMenu();
+  if (event.key === "m" || event.key === "M") toggleSound();
+});
+
+draw();
+const joinParam = new URLSearchParams(location.search).get("join");   // an invite link opens straight into the game
+if (joinParam) {
+  openOnline();
+  $("codeIn").value = joinParam.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  joinGame($("codeIn").value);
+}
+</script>
+</body>
+</html>
