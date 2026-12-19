@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1b2e">
+<title>Jigsaw Puzzle</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body {
+    display: flex; flex-direction: column; gap: 8px; color: #eef6ff;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    background: radial-gradient(circle at 50% 20%, #1f4f82, #0d1b2e);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  h1 { margin: 0; font-size: 24px; color: #ffd93b; text-shadow: 0 2px 0 #b45309; }
+  #stats { font-size: 15px; font-weight: 600; background: #2f7de1; padding: 6px 12px; border-radius: 10px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; }
+  button, .btn, select {
+    font: inherit; font-size: 14px; font-weight: 600; color: #fff; border: 0; border-radius: 10px;
+    padding: 9px 12px; min-height: 40px; cursor: pointer; touch-action: manipulation;
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); display: inline-flex; align-items: center;
+  }
+  button:hover, .btn:hover { filter: brightness(1.12); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible, select:focus-visible, .btn:focus-within { outline: 3px solid #f7f769; outline-offset: 2px; }
+  select { background: #22b573; }
+  #newBtn, #prevPic, #nextPic { background: #3b82f6; } #prevPic, #nextPic { padding: 9px 14px; } .btn { background: #f59e0b; }
+  #picNo { align-self: center; font-size: 13px; color: #cfe3f7; padding: 0 4px; }
+  #prevBtn { background: #22b573; } #shufBtn { background: #3b82f6; } #sndBtn { background: #f59e0b; }
+  @media (max-width: 520px) {
+    .bar { gap: 5px; } h1 { font-size: 21px; }
+    button, .btn, select { font-size: 13px; padding: 6px 9px; min-height: 36px; }
+    #prevPic, #nextPic { padding: 6px 11px; }
+  }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #done {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; text-align: center;
+    background: rgba(8, 24, 44, .92); border-radius: 16px; padding: 14px 20px; gap: 8px; flex-direction: column;
+    align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.5); width: max-content; max-width: 92%;
+  }
+  #done h2 { margin: 0; color: #ffd93b; font-size: 24px; } #done p { margin: 0; }
+  #done .row { display: flex; gap: 8px; } #done button:first-of-type { background: #22b573; } #done button:last-of-type { background: #3b82f6; }
+</style>
+</head>
+<body>
+  <header><h1>Jigsaw Puzzle</h1><div id="stats" aria-live="polite">0:00 · 0/12</div></header>
+  <div class="bar">
+    <select id="level" aria-label="Number of pieces">
+      <option value="easy">Easy · 12 pieces</option><option value="medium">Medium · 24 pieces</option><option value="hard">Hard · 48 pieces</option>
+    </select>
+    <button id="prevPic" aria-label="Previous picture">◀</button><button id="newBtn">New picture</button><button id="nextPic" aria-label="Next picture">▶</button>
+    <label class="btn">Your photo<input id="file" type="file" accept="image/*" hidden></label>
+    <span id="picNo"></span><button id="prevBtn">Preview</button><button id="shufBtn">Shuffle</button><button id="sndBtn">Sound: on</button>
+  </div>
+  <div id="stage">
+    <canvas id="c" aria-label="Jigsaw puzzle board"></canvas>
+    <div id="done"><h2>Puzzle complete!</h2><p id="doneText"></p>
+      <div class="row"><button id="againBtn">Play again</button><button id="nextBtn">Next picture</button></div></div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $("c"), g = cv.getContext("2d");
+const LEVELS = { easy: [4, 3], medium: [6, 4], hard: [8, 6] };
+
+const PIC_COUNT = 100;                                   // pictures/p001.jpg ... pictures/p100.jpg
+let level = "easy", cols = 4, rows = 3, scene = 0;
+let source = null, fromUser = false, picNo = 0;          // the picture being used (picNo 0 = a built-in drawing)
+let CW = 0, CH = 0, dpr = 1, P = 40, MG = 12, bx = 0, by = 0;
+let pic = null, pieces = [], drag = null, previewOn = false, done = false, dirty = true;
+let startTime = 0, elapsed = 0, placed = 0, zTop = 1;
+
+// ---------- sounds ----------
+let ac = null, muted = false;
+function beep(freq, len, delay = 0, vol = 0.12) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + delay;
+    o.frequency.value = freq; o.connect(v); v.connect(ac.destination);
+    v.gain.setValueAtTime(vol, t); v.gain.linearRampToValueAtTime(0, t + len);
+    o.start(t); o.stop(t + len);
+  } catch (e) { /* no sound available, the game still works */ }
+}
+
+// ---------- pictures we draw ourselves (no files needed) ----------
+function rng(seed) {
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function circle(c, x, y, r, fill) { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+function gradient(c, x0, y0, x1, y1, stops) {
+  const gr = c.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach(([o, col]) => gr.addColorStop(o, col));
+  return gr;
+}
+function poly(c, pts, fill) { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fill(); }
+
+const SCENES = [
+  function sunset(c, w, h) {
+    c.fillStyle = gradient(c, 0, 0, 0, h * .62, [[0, "#5b2a86"], [.5, "#e8456b"], [1, "#ff9a3c"]]); c.fillRect(0, 0, w, h);
+    circle(c, w * .5, h * .58, h * .2, "rgba(255,226,122,.25)"); circle(c, w * .5, h * .58, h * .13, "#ffe27a");
+    c.fillStyle = gradient(c, 0, h * .6, 0, h, [[0, "#c2417a"], [.25, "#1b3a6b"], [1, "#0b1d40"]]); c.fillRect(0, h * .6, w, h * .4);
+    for (let i = 0; i < 7; i++) { c.fillStyle = "rgba(255,226,122," + (.55 - i * .07) + ")"; c.fillRect(w * (.5 - .12 + i * .01), h * (.62 + i * .045), w * (.24 - i * .02), h * .012); }
+    poly(c, [[w * .2, h * .78], [w * .32, h * .78], [w * .29, h * .83], [w * .23, h * .83]], "#2b1b17");
+    poly(c, [[w * .26, h * .54], [w * .26, h * .77], [w * .36, h * .77]], "#fff3e0"); poly(c, [[w * .25, h * .58], [w * .25, h * .77], [w * .19, h * .77]], "#ffd6a5");
+  },
+  function mountains(c, w, h) {
+    c.fillStyle = gradient(c, 0, 0, 0, h, [[0, "#4aa8f0"], [1, "#e3f6ff"]]); c.fillRect(0, 0, w, h);
+    circle(c, w * .82, h * .18, h * .08, "#ffd93b");
+    const r = rng(7);
+    for (let i = 0; i < 4; i++) { const x = r() * w, y = h * (.1 + r() * .25); [0, 1, 2].forEach(k => circle(c, x + k * h * .05, y - (k % 2) * h * .02, h * .05, "rgba(255,255,255,.9)")); }
+    poly(c, [[0, h * .7], [w * .18, h * .3], [w * .36, h * .62], [w * .55, h * .25], [w * .78, h * .65], [w, h * .4], [w, h], [0, h]], "#5a8fd6");
+    poly(c, [[w * .18, h * .3], [w * .13, h * .4], [w * .23, h * .4]], "#fff"); poly(c, [[w * .55, h * .25], [w * .49, h * .37], [w * .61, h * .37]], "#fff");
+    poly(c, [[0, h * .85], [w * .25, h * .55], [w * .5, h * .8], [w * .75, h * .5], [w, h * .78], [w, h], [0, h]], "#2f9e6b");
+    c.fillStyle = "#1f7a4a"; c.fillRect(0, h * .88, w, h * .12);
+    for (let i = 0; i < 14; i++) { const x = r() * w, y = h * (.84 + r() * .1), s = h * (.05 + r() * .05); poly(c, [[x, y - s], [x - s * .4, y], [x + s * .4, y]], "#14532d"); }
+  },
+  function city(c, w, h) {
+    c.fillStyle = gradient(c, 0, 0, 0, h, [[0, "#0b1020"], [1, "#3a3f8f"]]); c.fillRect(0, 0, w, h);
+    const r = rng(21);
+    for (let i = 0; i < 90; i++) circle(c, r() * w, r() * h * .6, 1 + r() * 1.6, "rgba(255,255,255," + (.4 + r() * .6) + ")");
+    circle(c, w * .78, h * .2, h * .09, "#fff4c2"); circle(c, w * .8, h * .18, h * .08, "#1a1f55");
+    let x = 0;
+    while (x < w) {
+      const bw = w * (.06 + r() * .07), bh = h * (.25 + r() * .4);
+      c.fillStyle = r() > .5 ? "#151a3a" : "#1d2450"; c.fillRect(x, h - bh, bw, bh);
+      for (let wy = h - bh + 8; wy < h - 10; wy += 16) for (let wx = x + 6; wx < x + bw - 8; wx += 14)
+        if (r() > .45) { c.fillStyle = r() > .5 ? "#ffd93b" : "#ff9f1c"; c.fillRect(wx, wy, 6, 8); }
+      x += bw + 2;
+    }
+  },
+  function garden(c, w, h) {
+    c.fillStyle = gradient(c, 0, 0, 0, h * .6, [[0, "#7cc8ff"], [1, "#e6f7ff"]]); c.fillRect(0, 0, w, h);
+    circle(c, w * .15, h * .18, h * .09, "#ffd93b");
+    c.fillStyle = "#4fc26b"; c.beginPath(); c.ellipse(w * .3, h * .85, w * .6, h * .4, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#22a455"; c.beginPath(); c.ellipse(w * .85, h * .95, w * .6, h * .45, 0, 0, Math.PI * 2); c.fill();
+    const r = rng(5), cols = ["#ff6b6b", "#ffd93b", "#4fa3f7", "#ff9f1c", "#ffffff"];
+    for (let i = 0; i < 40; i++) {
+      const x = r() * w, y = h * (.62 + r() * .35), s = h * (.025 + r() * .03);
+      c.strokeStyle = "#177a3a"; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + s * 2.5); c.stroke();
+      const col = cols[Math.floor(r() * cols.length)];
+      for (let k = 0; k < 6; k++) circle(c, x + Math.cos(k * 1.047) * s, y + Math.sin(k * 1.047) * s, s * .6, col);
+      circle(c, x, y, s * .55, "#ff9f1c");
+    }
+  },
+];
+
+function renderPicture() {
+  pic = document.createElement("canvas");
+  pic.width = Math.round(cols * P * dpr); pic.height = Math.round(rows * P * dpr);
+  const c = pic.getContext("2d");
+  if (source) {                                             // a picture from the folder, or your own photo, cropped to fit
+    const sw = source.naturalWidth || source.width, sh = source.naturalHeight || source.height;
+    const k = Math.max(pic.width / sw, pic.height / sh), w = sw * k, h = sh * k;
+    c.drawImage(source, (pic.width - w) / 2, (pic.height - h) / 2, w, h);
+  } else SCENES[scene](c, pic.width, pic.height);
+}
+
+// ---------- jigsaw piece shapes ----------
+const KNOB = [[.42,.02,.43,.05,.43,.08],[.43,.11,.32,.11,.32,.17],[.32,.24,.42,.26,.5,.26],
+              [.58,.26,.68,.24,.68,.17],[.68,.11,.57,.11,.57,.08],[.57,.05,.58,.02,.6,0]];
+function edge(c, x0, y0, x1, y1, type) {                    // type: 0 flat, 1 knob out, -1 hole in
+  if (!type) { c.lineTo(x1, y1); return; }
+  const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L, nx = uy * type, ny = -ux * type;
+  const p = (a, b) => [x0 + (ux * a + nx * b) * L, y0 + (uy * a + ny * b) * L];
+  c.lineTo(...p(.4, 0));
+  KNOB.forEach(s => c.bezierCurveTo(...p(s[0], s[1]), ...p(s[2], s[3]), ...p(s[4], s[5])));
+  c.lineTo(x1, y1);
+}
+function piecePath(c, pc) {
+  const a = MG, b = MG + P;
+  c.beginPath(); c.moveTo(a, a);
+  edge(c, a, a, b, a, pc.top); edge(c, b, a, b, b, pc.right);
+  edge(c, b, b, a, b, pc.bottom); edge(c, a, b, a, a, pc.left);
+  c.closePath();
+}
+function makeSprite(pc) {
+  const size = P + 2 * MG, s = document.createElement("canvas");
+  s.width = s.height = Math.ceil(size * dpr);
+  const c = s.getContext("2d");
+  c.scale(dpr, dpr);
+  c.save(); piecePath(c, pc); c.clip();
+  c.drawImage(pic, 0, 0, pic.width, pic.height, MG - pc.j * P, MG - pc.i * P, cols * P, rows * P);
+  c.restore();
+  piecePath(c, pc); c.lineJoin = "round"; c.strokeStyle = "rgba(0,0,0,.45)"; c.lineWidth = 1.4; c.stroke();
+  c.save(); piecePath(c, pc); c.clip(); c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 3; c.stroke(); c.restore();
+  pc.sprite = s;
+}
+
+// ---------- layout ----------
+function layout() {
+  const r = $("stage").getBoundingClientRect();
+  CW = r.width; CH = r.height; dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(CW * dpr); cv.height = Math.round(CH * dpr);
+  const m = 8, tall = CH > CW;
+  const maxW = tall ? CW - 2 * m : (CW - 3 * m) * 0.6, maxH = tall ? CH * 0.46 : CH - 2 * m;
+  P = Math.max(18, Math.floor(Math.min(maxW / cols, maxH / rows)));
+  MG = Math.ceil(P * 0.3);
+  bx = tall ? Math.round((CW - cols * P) / 2) : m;
+  by = tall ? m : Math.round((CH - rows * P) / 2);
+  renderPicture();
+  pieces.forEach(makeSprite);
+  dirty = true;
+}
+function looseInDrawOrder() {                               // loose pieces from bottom to top, exactly as they are drawn
+  return pieces.map((pc, index) => ({ pc, index })).filter(o => !o.pc.placed)
+    .sort((a, b) => a.pc.z - b.pc.z || a.index - b.index).map(o => o.pc);
+}
+function cellX(u) { return bx + u * P; }
+function cellY(v) { return by + v * P; }
+function clampPiece(pc) {
+  pc.u = Math.min(Math.max(pc.u, (4 - bx) / P), (CW - 4 - P - bx) / P);
+  pc.v = Math.min(Math.max(pc.v, (4 - by) / P), (CH - 4 - P - by) / P);
+}
+
+function scatter() {
+  const board = { x: bx - 4, y: by - 4, w: cols * P + 8, h: rows * P + 8 };
+  pieces.forEach(pc => {
+    for (let n = 0; n < 60; n++) {
+      const x = 4 + Math.random() * Math.max(1, CW - P - 8), y = 4 + Math.random() * Math.max(1, CH - P - 8);
+      pc.u = (x - bx) / P; pc.v = (y - by) / P;
+      const apart = x + P < board.x || x > board.x + board.w || y + P < board.y || y > board.y + board.h;
+      if (apart) break;
+    }
+    pc.z = ++zTop;
+    clampPiece(pc);
+  });
+}
+
+// ---------- the puzzle ----------
+function newPuzzle() {
+  [cols, rows] = LEVELS[level];
+  const types = () => (Math.random() < .5 ? 1 : -1);
+  const right = [], bottom = [];
+  for (let i = 0; i < rows; i++) { right[i] = []; bottom[i] = []; for (let j = 0; j < cols; j++) { right[i][j] = types(); bottom[i][j] = types(); } }
+  pieces = [];
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) pieces.push({
+    i, j, u: 0, v: 0, z: 0, placed: false,
+    right: j < cols - 1 ? right[i][j] : 0, left: j > 0 ? -right[i][j - 1] : 0,
+    bottom: i < rows - 1 ? bottom[i][j] : 0, top: i > 0 ? -bottom[i - 1][j] : 0 });
+  done = false; placed = 0; elapsed = 0; startTime = 0; drag = null;
+  $("done").style.display = "none";
+  layout(); scatter(); updateStats();
+}
+
+function updateStats() {
+  const s = Math.floor(elapsed);
+  $("stats").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${placed}/${pieces.length}`;
+}
+setInterval(() => { if (startTime && !done) { elapsed = (performance.now() - startTime) / 1000; updateStats(); } }, 500);
+
+function finish() {
+  done = true;
+  const key = "jigsawBest_" + level + (fromUser ? "_photo" : "_art");
+  let best = Infinity;
+  try { best = Number(localStorage.getItem(key)) || Infinity; } catch (e) { /* storage not available */ }
+  const record = elapsed < best;
+  if (record) try { localStorage.setItem(key, String(Math.round(elapsed))); } catch (e) { /* ignore */ }
+  const fmt = t => `${Math.floor(t / 60)}:${String(Math.round(t) % 60).padStart(2, "0")}`;
+  $("doneText").textContent = `Time ${fmt(elapsed)}` + (record ? " · New best!" : best < Infinity ? ` · Best ${fmt(best)}` : "");
+  $("done").style.display = "flex";
+  [523, 659, 784, 1047].forEach((f, k) => beep(f, .18, .15 * k));
+  dirty = true;
+}
+
+// ---------- drawing ----------
+function draw() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, CW, CH);
+  const bw = cols * P, bh = rows * P;
+  g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
+  g.globalAlpha = .2; g.drawImage(pic, bx, by, bw, bh); g.globalAlpha = 1;            // faint guide picture
+  g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = 1; g.beginPath();
+  for (let j = 1; j < cols; j++) { g.moveTo(bx + j * P + .5, by); g.lineTo(bx + j * P + .5, by + bh); }
+  for (let i = 1; i < rows; i++) { g.moveTo(bx, by + i * P + .5); g.lineTo(bx + bw, by + i * P + .5); }
+  g.stroke();
+  g.strokeStyle = "rgba(255,255,255,.4)"; g.strokeRect(bx - .5, by - .5, bw + 1, bh + 1);
+
+  const put = pc => g.drawImage(pc.sprite, Math.round(cellX(pc.u) - MG), Math.round(cellY(pc.v) - MG), P + 2 * MG, P + 2 * MG);
+  pieces.filter(pc => pc.placed).forEach(put);
+  if (previewOn) { g.globalAlpha = .92; g.drawImage(pic, bx, by, bw, bh); g.globalAlpha = 1; }
+  looseInDrawOrder().forEach(pc => {
+    if (pc === (drag && drag.pc)) { g.save(); g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 14 * dpr; g.shadowOffsetY = 6 * dpr; put(pc); g.restore(); }
+    else put(pc);
+  });
+}
+(function loop() { if (dirty && pic) { dirty = false; draw(); } requestAnimationFrame(loop); })();   // wait until the puzzle exists
+
+// ---------- touch and mouse ----------
+function pointer(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+const hitCtx = document.createElement("canvas").getContext("2d");
+function hit(pc, x, y) {                                    // is this point on the piece (including its knobs)?
+  const sx = x - (cellX(pc.u) - MG), sy = y - (cellY(pc.v) - MG);
+  if (sx < 0 || sy < 0 || sx >= P + 2 * MG || sy >= P + 2 * MG) return false;
+  piecePath(hitCtx, pc);                                    // test against the piece outline
+  return hitCtx.isPointInPath(sx, sy);
+}
+cv.addEventListener("pointerdown", e => {
+  if (done) return;
+  const [x, y] = pointer(e);
+  const pc = looseInDrawOrder().reverse().find(p => hit(p, x, y));   // the piece on top wins
+  if (!pc) return;
+  drag = { pc, dx: x - cellX(pc.u), dy: y - cellY(pc.v) };
+  pc.z = ++zTop;
+  if (!startTime) startTime = performance.now();
+  cv.setPointerCapture(e.pointerId);
+  beep(660, .04, 0, .06);
+  dirty = true;
+});
+cv.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const [x, y] = pointer(e);
+  drag.pc.u = (x - drag.dx - bx) / P; drag.pc.v = (y - drag.dy - by) / P;
+  clampPiece(drag.pc);
+  dirty = true;
+});
+function drop() {
+  if (!drag) return;
+  const pc = drag.pc;
+  drag = null;
+  if (Math.abs(pc.u - pc.j) < .35 && Math.abs(pc.v - pc.i) < .35) {   // close enough: it clicks into place
+    pc.u = pc.j; pc.v = pc.i; pc.placed = true; placed++;
+    beep(880, .08);
+    updateStats();
+    if (placed === pieces.length) finish();
+  }
+  dirty = true;
+}
+cv.addEventListener("pointerup", drop);
+cv.addEventListener("pointercancel", drop);
+
+// ---------- buttons ----------
+$("level").addEventListener("change", e => { level = e.target.value; newPuzzle(); });
+$("newBtn").addEventListener("click", randomPicture);
+$("nextBtn").addEventListener("click", randomPicture);
+$("againBtn").addEventListener("click", newPuzzle);
+function showPicture(n) {                                  // n = 1..PIC_COUNT, or 0 for a built-in drawing
+  const label = $("picNo");
+  if (!n) { source = null; fromUser = false; picNo = 0; scene = Math.floor(Math.random() * SCENES.length); label.textContent = "Picture: built-in"; newPuzzle(); return; }
+  let finished = false;
+  const img = new Image();
+  const fallback = () => { if (!finished) { finished = true; showPicture(0); } };   // folder missing or slow: use a built-in picture
+  const timer = setTimeout(fallback, 4000);
+  img.onload = () => { if (finished) return; finished = true; clearTimeout(timer); source = img; fromUser = false; picNo = n; label.textContent = `Picture ${n}/${PIC_COUNT}`; newPuzzle(); };
+  img.onerror = () => { clearTimeout(timer); fallback(); };
+  img.src = "pictures/p" + String(n).padStart(3, "0") + ".jpg";
+}
+function randomPicture() {
+  let n;
+  do { n = 1 + Math.floor(Math.random() * PIC_COUNT); } while (n === picNo && PIC_COUNT > 1);
+  showPicture(n);
+}
+function stepPicture(d) { showPicture(((picNo || 1) - 1 + d + PIC_COUNT) % PIC_COUNT + 1); }
+$("prevPic").addEventListener("click", () => stepPicture(-1));
+$("nextPic").addEventListener("click", () => stepPicture(1));
+$("file").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();                          // read the whole photo first, then use it
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => { source = img; fromUser = true; picNo = 0; $("picNo").textContent = "Picture: your photo"; newPuzzle(); };
+    img.onerror = () => alert("Sorry, this picture could not be opened. Please try a JPG or PNG photo.");
+    img.src = reader.result;
+  };
+  reader.onerror = () => alert("Sorry, this picture could not be read. Please try another one.");
+  reader.readAsDataURL(file);
+  e.target.value = "";                                      // so the same photo can be picked again
+});
+$("prevBtn").addEventListener("click", () => { previewOn = !previewOn; $("prevBtn").textContent = previewOn ? "Hide preview" : "Preview"; dirty = true; });
+$("shufBtn").addEventListener("click", () => { pieces.filter(p => !p.placed).forEach(p => { p.u = p.v = 0; }); scatter(); dirty = true; });
+$("sndBtn").addEventListener("click", () => { muted = !muted; $("sndBtn").textContent = "Sound: " + (muted ? "off" : "on"); });
+new ResizeObserver(() => { if (pieces.length) { layout(); pieces.forEach(p => p.placed ? (p.u = p.j, p.v = p.i) : clampPiece(p)); } }).observe($("stage"));
+
+randomPicture();
+</script>
+</body>
+</html>
