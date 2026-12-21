@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Storm Builder</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2e2a26; font-family: Arial, sans-serif; color: #fff; }
+  * { box-sizing: border-box; }
+  canvas { display: block; touch-action: none; }
+  .hud { position: fixed; left: 0; right: 0; top: 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; text-shadow: 0 1px 3px #000; }
+  #info { font-weight: bold; font-size: 16px; }
+  @media (max-width: 560px) { .hud { top: 60px; } }          /* on phones, keep the status clear of the back arrow */
+  .bar { position: relative; width: min(300px, 70vw); height: 20px; background: rgba(0,0,0,.45); border-radius: 6px; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 100%; transition: width .15s; }
+  .bar b { position: absolute; inset: 0; text-align: center; font-size: 13px; line-height: 20px; }
+  .overlay { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; z-index: 50; }
+  #msg { background: rgba(0,0,0,.35); }
+  #msg h2 { margin: 0; font-size: 44px; text-shadow: 0 2px 6px #000; }
+  #msg.win h2 { color: #facc15; animation: pulse .7s infinite alternate; }
+  @keyframes pulse { to { transform: scale(1.15); } }
+  @media (prefers-reduced-motion: reduce) { #msg.win h2 { animation: none; } #count.pop { animation: none; } }
+  button { font: inherit; font-size: 18px; padding: 12px 20px; border: 0; border-radius: 12px; background: #5b3a29; color: #f0e6d2; touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+  button:active { background: #7a4e37; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f7f769; outline-offset: 2px; }
+  .touch { display: none; position: fixed; bottom: 18px; }
+  @media (pointer: coarse) { .touch { display: grid; } #hint { display: none; } }
+  #pad { left: 16px; grid-template: repeat(2, 62px) / repeat(3, 62px); gap: 6px; }
+  #pad button { font-size: 24px; padding: 0; }
+  #acts { right: 16px; gap: 10px; }
+  #acts button { width: 92px; height: 56px; padding: 0; }
+  #hint { position: fixed; bottom: 10px; width: 100%; text-align: center; font-size: 13px; color: #f0e6d2; text-shadow: 0 1px 3px #000; pointer-events: none; }
+
+  /* menus */
+  #menu, #online { background: radial-gradient(circle at 50% 30%, rgba(31,79,130,.93), rgba(13,27,46,.96)); }
+  .card { width: min(100%, 400px); display: flex; flex-direction: column; gap: 12px; text-align: center; background: #1f3b5c; padding: 22px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .card h1, .card h2 { margin: 0; color: #ffd93b; text-shadow: 0 2px 0 #b45309; }
+  .card h1 { font-size: 38px; } .card h2 { font-size: 26px; }
+  .card p { margin: 0; font-size: 15px; color: #cfe3f7; min-height: 1.2em; }
+  .card .big { font-size: 20px; padding: 16px; }
+  #soloBtn { background: #dc2626; } #vsBtn { background: #22b573; } #createBtn { background: #22b573; } #joinBtn { background: #3b82f6; }
+  #copyBtn { background: #f59e0b; } #shareBtn { background: #22b573; } #backBtn { background: #5b3a29; margin-top: 14px; }
+  .row { display: flex; gap: 8px; }
+  .card input { flex: 1; min-width: 0; font: inherit; font-size: 20px; text-align: center; letter-spacing: 3px; padding: 10px; border-radius: 10px; border: 2px solid #3b82f6; background: #0d1b2e; color: #fff; }
+  .card input[readonly] { font-size: 13px; letter-spacing: 0; }
+  #codeBig { font-size: 46px; font-weight: 800; letter-spacing: 8px; color: #ffd93b; }
+  [hidden] { display: none !important; }
+
+  /* countdown and hit flash */
+  #count { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; font-size: min(42vw, 230px); font-weight: 900; color: #fff; text-shadow: 0 6px 0 #b45309, 0 0 30px rgba(0,0,0,.6); pointer-events: none; z-index: 40; }
+  #count.word { font-size: min(22vw, 140px); color: #facc15; }
+  #count.pop { animation: countpop .5s ease-out; }
+  @keyframes countpop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+  #flash { position: fixed; inset: 0; background: rgba(239,68,68,.38); opacity: 0; pointer-events: none; transition: opacity .4s; z-index: 30; }
+  #flash.on { opacity: 1; transition: none; }
+  #menuTop { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); padding: 8px 14px; font-size: 15px; z-index: 55; background: rgba(13,27,46,.78); border: 2px solid rgba(255,255,255,.4); }
+  body[data-mode="menu"] .hud, body[data-mode="menu"] .touch, body[data-mode="menu"] #menuTop, body[data-mode="menu"] #hint { display: none !important; }
+
+  .home-btn {
+    position: fixed; z-index: 60; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
+    box-sizing: border-box; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+    color: #fff; background: rgba(13, 27, 46, .78); border: 2px solid rgba(255, 255, 255, .4);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .4); text-decoration: none; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .home-btn:hover { background: rgba(31, 79, 130, .95); }
+  .home-btn:active { transform: scale(.94); }
+  .home-btn:focus-visible { outline: 3px solid #f7f769; outline-offset: 2px; }
+  .home-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body data-mode="menu">
+<a class="home-btn" href="index.html" aria-label="Back to the home page" title="Back to the home page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
+<button id="menuTop">Menu</button>
+<div class="hud">
+  <div id="info"></div>
+  <div class="bar"><i id="sh" style="background:#8b5cf6"></i><b id="sht"></b></div>
+  <div class="bar"><i id="hp" style="background:#f97316"></i><b id="hpt"></b></div>
+</div>
+<div id="flash"></div>
+<div id="count" aria-live="assertive"></div>
+
+<div id="menu" class="overlay" style="display:flex">
+  <div class="card">
+    <h1>Storm Builder</h1>
+    <button id="soloBtn" class="big">Fight the Grumps</button>
+    <p>Build walls and survive 60 seconds against the enemies.</p>
+    <button id="vsBtn" class="big">Play with a friend</button>
+    <p>Fight your friend online. Every shot or hit costs 20 health.</p>
+  </div>
+</div>
+
+<div id="online" class="overlay">
+  <div class="card">
+    <h2>Play with a friend</h2>
+    <p id="onMsg"></p>
+    <div id="onStart">
+      <button id="createBtn" class="big">Create a game</button>
+      <p style="margin:12px 0 8px">or join your friend's game:</p>
+      <div class="row"><input id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Game code"><button id="joinBtn">Join</button></div>
+    </div>
+    <div id="onWait" hidden>
+      <div id="codeBig" aria-live="polite"></div>
+      <p>Send this code to your friend, or share this link:</p>
+      <div class="row"><input id="linkOut" readonly aria-label="Invite link"><button id="copyBtn">Copy</button></div>
+      <button id="shareBtn" hidden>Share with a friend</button>
+      <p style="margin-top:10px">Waiting for your friend to join...</p>
+    </div>
+    <button id="backBtn">Back</button>
+  </div>
+</div>
+
+<div id="msg" class="overlay"><h2 id="mt"></h2><button id="nextB">Next round</button><button id="againB">Play again</button><button id="rematchB">Rematch</button><button id="menuB">Menu</button></div>
+<div id="pad" class="touch">
+  <button style="grid-area:1/2" data-d="0,1" aria-label="Up">▲</button>
+  <button style="grid-area:2/1" data-d="-1,0" aria-label="Left">◀</button>
+  <button style="grid-area:2/2" data-d="0,-1" aria-label="Down">▼</button>
+  <button style="grid-area:2/3" data-d="1,0" aria-label="Right">▶</button>
+</div>
+<div id="acts" class="touch"><button id="bBuild">Build</button><button id="bShoot">Shoot</button><button id="bHit">Hit</button></div>
+<div id="hint"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+// ONLINE SERVICE: the address of your Firebase Realtime Database (the same one the chess game uses).
+const RELAY_URL = "https://games-9138e-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+// ---------- 3D scene ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x6ec6ff);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  const d = Math.max(28, 23 / camera.aspect);      // stand further back on tall phone screens
+  camera.position.set(0, d, d);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+resize();
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+sun.position.set(10, 30, 10);
+scene.add(sun);
+
+const mat = c => new THREE.MeshLambertMaterial({ color: c });
+const box = (w, h, d, c, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); return m;
+};
+const ball = (r, c, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) => {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(c)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m;
+};
+const group = (...parts) => { const g = new THREE.Group(); parts.forEach(p => g.add(p)); return g; };
+
+scene.add(box(24, 1, 24, 0x84cc16, 0, -0.5, 0));   // the island
+
+function makeRobot(body, tip) {                             // a robot that faces +z
+  return group(
+    box(0.8, 1.4, 0.8, body, 0, 0.7, 0), ball(0.5, 0xffffff, 0, 1.6, 0, 0.9, 0.55, 0.9),
+    ball(0.1, 0x000000, -0.18, 1.65, 0.4), ball(0.1, 0x000000, 0.18, 1.65, 0.4),
+    box(0.08, 0.25, 0.08, 0x888888, 0, 2.05, 0), ball(0.12, tip, 0, 2.25, 0),
+    box(0.15, 0.15, 0.7, 0x111111, 0.5, 0.9, 0.5));        // the gun
+}
+const player = makeRobot(0x22d3ee, 0xf97316);               // Bolt: you
+const rival = makeRobot(0xf97316, 0x22d3ee);                // your friend
+rival.visible = false;
+scene.add(player, rival);
+
+function makeGrump() {                                      // an enemy
+  const g = group(ball(0.5, 0xdc2626, 0, 0.5, 0));
+  for (const s of [-1, 1]) {
+    const horn = box(0.12, 0.35, 0.12, 0xfacc15, s * 0.3, 1.0, 0); horn.rotation.z = -s * 0.5;
+    const brow = box(0.28, 0.06, 0.06, 0x000000, s * 0.18, 0.84, 0.46); brow.rotation.z = s * 0.45;
+    g.add(horn, brow, ball(0.12, 0xffffff, s * 0.18, 0.62, 0.43), ball(0.05, 0x000000, s * 0.18, 0.61, 0.53),
+          box(0.24, 0.14, 0.35, 0x000000, s * 0.24, 0.07, 0.1));
+  }
+  return g;
+}
+function makeTree() { return group(box(0.3, 1, 0.3, 0x7c4a1e, 0, 0.5, 0), ball(0.55, 0x16a34a, 0, 1.4, 0)); }
+
+const stormPosts = [];
+for (let i = 0; i < 90; i++) { const p = box(0.4, 2, 0.4, 0x8b5cf6); scene.add(p); stormPosts.push(p); }
+
+// ---------- game state ----------
+// The map is a grid (gx, gz). In the 3D world z is flipped, so "up" on screen is gz + 1.
+const key = (x, z) => x + "," + z;
+let mode = "menu";                                          // "menu", "solo" (fight the Grumps) or "versus" (play a friend)
+let spot = { x: 0, z: 0 }, facing = { x: 0, z: 1 }, wood = 0, ammo = 0, shield = 0, health = 100, radius = 12, ticks = 0, level = 1;
+let running = false, won = false, danceTime = 0, acc = 0, stepWait = 0;
+const walls = new Map(), trees = new Map(), enemies = [], effects = [], confetti = [], held = [];
+// for playing a friend
+let counting = false, countT = 0, opp = { x: 0, z: 0, hp: 100 }, oppSeen = 0, swapSides = false, isHost = false, treeTimer = 0;
+let lastShot = 0, lastHit = 0, oppLastShot = 0, oppLastHit = 0, rematchMe = false, rematchThem = false, swing = 0;
+const inField = (x, z) => Number.isInteger(x) && Number.isInteger(z) && Math.abs(x) <= 11 && Math.abs(z) <= 11;
+
+const place = (mesh, x, z, y = 0) => { mesh.position.set(x, y, -z); mesh.userData.t = { x, z: -z }; };
+const face = (mesh, dx, dz) => { mesh.rotation.y = Math.atan2(dx, -dz); };
+const drop = mesh => scene.remove(mesh);
+
+function clearWorld() {
+  [...walls.values(), ...trees.values(), ...enemies.map(e => e.mesh), ...effects.map(e => e.mesh), ...confetti].forEach(drop);
+  walls.clear(); trees.clear(); enemies.length = 0; effects.length = 0; confetti.length = 0;
+}
+
+function setMode(m) {
+  mode = m; document.body.dataset.mode = m;
+  stormPosts.forEach(p => { p.visible = m === "solo"; });
+  rival.visible = m === "versus";
+  const versus = m === "versus";
+  $("sh").style.background = versus ? "#ef4444" : "#8b5cf6";
+  $("hp").style.background = versus ? "#22c55e" : "#f97316";
+  $("hint").textContent = versus
+    ? "Arrows/WASD move (hold to walk) · Space build · F shoot · G hit · every shot or hit costs 20 health"
+    : "Arrows/WASD move (hold to walk) · Space build · F shoot · G hit · N next round · R restart";
+}
+
+function hideOverlays() { ["menu", "online", "msg"].forEach(id => { $(id).style.display = "none"; }); setCount(""); }
+
+// ---------- fight the Grumps (one player) ----------
+function startSolo() {
+  closeNet(); clearWorld(); hideOverlays(); setMode("solo");
+  spot = { x: 0, z: 0 }; facing = { x: 0, z: 1 };
+  wood = 5; ammo = 10; shield = 50; health = 100; radius = 12; ticks = 0; level = 1;
+  running = true; won = false; danceTime = 0; counting = false;
+  place(player, 0, 0); player.rotation.y = 0;
+  for (let i = 0; i < 6; i++) addTree();
+}
+
+function nextRound() {                                      // keep the winner's gear
+  const saved = { wood, ammo, shield, level: level + 1 };
+  startSolo();
+  wood = saved.wood; ammo = saved.ammo; shield = saved.shield; level = saved.level;
+}
+
+function addTree() {
+  const x = Math.floor(Math.random() * 15) - 7, z = Math.floor(Math.random() * 15) - 7;
+  if ((x === spot.x && z === spot.z) || walls.has(key(x, z)) || trees.has(key(x, z))) return;
+  addTreeAt(x, z);
+}
+function addTreeAt(x, z) {
+  if (!inField(x, z) || trees.has(key(x, z)) || walls.has(key(x, z))) return;
+  const tree = makeTree();
+  place(tree, x, z);
+  scene.add(tree);
+  trees.set(key(x, z), tree);
+}
+function removeTreeAt(x, z) { const t = trees.get(key(x, z)); if (t) { drop(t); trees.delete(key(x, z)); } }
+function addWallAt(x, z) {
+  if (!inField(x, z) || walls.has(key(x, z))) return false;
+  removeTreeAt(x, z);
+  const wall = box(1, 1.5, 1, 0xea580c);
+  place(wall, x, z, 0.75);
+  scene.add(wall);
+  walls.set(key(x, z), wall);
+  return true;
+}
+
+function hurt(amount) {                                     // shield first, then health
+  const blocked = Math.min(shield, amount);
+  shield -= blocked;
+  health -= amount - blocked;
+}
+
+function move(dx, dz) {
+  facing = { x: dx, z: dz };
+  face(player, dx, dz);
+  const nx = spot.x + dx, nz = spot.z + dz;
+  const friendThere = mode === "versus" && nx === opp.x && nz === opp.z;
+  if (walls.has(key(nx, nz)) || !inField(nx, nz) || friendThere) { sendMyState(); return; }
+  spot = { x: nx, z: nz };
+  player.userData.t = { x: nx, z: -nz };
+  if (trees.has(key(nx, nz))) {                             // a tree gives wood and ammo (and some shield when you fight Grumps)
+    removeTreeAt(nx, nz);
+    wood += 3; ammo += 3;
+    if (mode === "solo") shield = Math.min(50, shield + 10); else sendEvent({ t: "tree", x: nx, z: nz });
+  }
+  sendMyState();
+}
+
+function build() {
+  const x = spot.x + facing.x, z = spot.z + facing.z, k = key(x, z);
+  if (!running || wood <= 0 || walls.has(k) || !inField(x, z)) return;
+  if (mode === "solo" && enemies.some(e => e.x === x && e.z === z)) return;
+  if (mode === "versus" && x === opp.x && z === opp.z) return;
+  if (trees.has(k) && mode === "versus") sendEvent({ t: "tree", x, z });
+  addWallAt(x, z);
+  wood--;
+  if (mode === "versus") sendEvent({ t: "wall", x, z });
+}
+
+function puff(enemy) {                                      // knocked out: swell up, then vanish
+  enemies.splice(enemies.indexOf(enemy), 1);
+  effects.push({ type: "puff", mesh: enemy.mesh, t: 0 });
+}
+
+function bulletTo(from, end) {                              // a yellow ball flies along the line
+  const b = ball(0.25, 0xfacc15, from.x, 0.8, -from.z);
+  scene.add(b);
+  effects.push({ type: "bullet", mesh: b, t: 0, to: { x: end.x, z: -end.z } });
+}
+
+function rayEnd(x, z, dx, dz, target) {                     // follow a shot until it meets a wall or the target
+  let end = { x, z };
+  for (let step = 1; step < 30; step++) {
+    end = { x: x + dx * step, z: z + dz * step };
+    if (walls.has(key(end.x, end.z))) return { end, hit: false };
+    if (target && end.x === target.x && end.z === target.z) return { end, hit: true };
+  }
+  return { end, hit: false };
+}
+
+function attack() {                                         // close-range hit
+  if (mode === "versus") return meleeVersus();
+  if (!running) return;
+  enemies.filter(e => Math.abs(e.x - spot.x) <= 2 && Math.abs(e.z - spot.z) <= 2).forEach(puff);
+}
+
+function shoot() {                                          // long range: stops at a wall or an enemy
+  if (mode === "versus") return shootVersus();
+  if (!running || ammo <= 0) return;
+  ammo--;
+  let end = { ...spot };
+  for (let step = 1; step < 30; step++) {
+    end = { x: spot.x + facing.x * step, z: spot.z + facing.z * step };
+    const hit = enemies.find(e => e.x === end.x && e.z === end.z);
+    if (hit) puff(hit);
+    if (hit || walls.has(key(end.x, end.z))) break;
+  }
+  bulletTo(spot, end);
+}
+
+function moveEnemy(e) {
+  const dx = Math.sign(spot.x - e.x), dz = Math.sign(spot.z - e.z);
+  const next = Math.abs(spot.x - e.x) >= Math.abs(spot.z - e.z) ? { x: e.x + dx, z: e.z } : { x: e.x, z: e.z + dz };
+  face(e.mesh, next.x - e.x, next.z - e.z);
+  const k = key(next.x, next.z);
+  if (walls.has(k)) { drop(walls.get(k)); walls.delete(k); }              // it breaks the wall
+  else if (next.x === spot.x && next.z === spot.z) hurt(5);
+  else if (!enemies.some(o => o.x === next.x && o.z === next.z)) {
+    e.x = next.x; e.z = next.z;
+    e.mesh.userData.t = { x: next.x, z: -next.z };
+  }
+}
+
+function tick() {                                           // runs 10 times a second (Grumps only)
+  ticks++;
+  radius = Math.max(3, radius - 0.015);
+  if (ticks % Math.max(20, 70 - level * 10) === 1) {        // more enemies each round
+    const edge = [[-11, 0], [11, 0], [0, -11], [0, 11]][Math.floor(Math.random() * 4)];
+    const mesh = makeGrump();
+    place(mesh, edge[0], edge[1]);
+    scene.add(mesh);
+    enemies.push({ x: edge[0], z: edge[1], mesh });
+  }
+  if (ticks % 30 === 0) addTree();
+  if (ticks % 8 === 0) enemies.forEach(moveEnemy);
+  if (ticks % 5 === 0 && Math.hypot(spot.x, spot.z) > radius) health -= 5;   // the storm ignores the shield
+
+  if (health <= 0 || ticks >= 600) {
+    running = false;
+    won = health > 0;
+    if (won) celebrate();
+    showEnd(won ? "BOLT WINS!" : "GAME OVER", won, { next: won, again: true, rematch: false });
+  }
+}
+
+function showEnd(title, win, buttons) {
+  $("mt").textContent = title;
+  $("msg").className = "overlay" + (win ? " win" : "");
+  $("nextB").style.display = buttons.next ? "" : "none";
+  $("againB").style.display = buttons.again ? "" : "none";
+  $("rematchB").style.display = buttons.rematch ? "" : "none";
+  $("rematchB").textContent = "Rematch";
+  $("msg").style.display = "flex";
+}
+
+function celebrate() {
+  for (let i = 0; i < 120; i++) {
+    const bit = box(0.3, 0.08, 0.2, Math.floor(Math.random() * 0xffffff));
+    bit.position.set(Math.random() * 20 - 10, Math.random() * 12 + 4, Math.random() * 16 - 8);
+    scene.add(bit);
+    confetti.push(bit);
+  }
+}
+
+// ---------- play with a friend: the fight ----------
+function rng(seed) {                                        // the same seed gives both players the same trees
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+function setCount(text) {
+  const el = $("count");
+  el.classList.toggle("word", text.length > 1);
+  if (el.textContent !== text) { el.textContent = text; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+  el.style.display = text ? "flex" : "none";
+}
+
+function startVersus(seed, host, swap) {
+  clearTimeout(joinTimer); hideOverlays(); clearWorld(); setMode("versus");
+  isHost = host; swapSides = swap;
+  const top = { x: 0, z: -8 }, bottom = { x: 0, z: 8 };
+  const hostCell = swap ? bottom : top, guestCell = swap ? top : bottom;
+  const mine = host ? hostCell : guestCell, theirs = host ? guestCell : hostCell;
+  spot = { ...mine }; facing = { x: 0, z: mine.z < 0 ? 1 : -1 };
+  opp = { x: theirs.x, z: theirs.z, hp: 100 };
+  wood = 3; ammo = 10; shield = 0; health = 100; won = false; danceTime = 0; level = 1;
+  place(player, mine.x, mine.z); face(player, facing.x, facing.z);
+  place(rival, theirs.x, theirs.z); face(rival, 0, theirs.z < 0 ? 1 : -1); rival.position.y = 0;
+  const r = rng(seed); let n = 0;                           // 14 trees, the same ones for both players
+  while (n < 14) {
+    const x = Math.floor(r() * 17) - 8, z = Math.floor(r() * 17) - 8;
+    if ((Math.abs(z) > 5 && Math.abs(x) < 3) || trees.has(key(x, z))) continue;
+    addTreeAt(x, z); n++;
+  }
+  running = false; counting = true; countT = 3; treeTimer = 0; rematchMe = rematchThem = false;
+  oppSeen = performance.now(); lastShot = lastHit = 0;
+  setCount("3");
+  sendMyState(true);
+}
+
+function versusFrame(dt) {
+  if (counting) {                                           // 3, 2, 1, then FIGHT!
+    countT -= dt;
+    if (countT > 0) setCount(String(Math.ceil(countT)));
+    else { counting = false; running = true; setCount("FIGHT!"); setTimeout(() => { if (running) setCount(""); }, 800); }
+  }
+  if (running && isHost) {                                  // a new tree now and then
+    treeTimer += dt;
+    if (treeTimer > 8) {
+      treeTimer = 0;
+      const x = Math.floor(Math.random() * 19) - 9, z = Math.floor(Math.random() * 19) - 9;
+      const taken = walls.has(key(x, z)) || trees.has(key(x, z)) || (x === spot.x && z === spot.z) || (x === opp.x && z === opp.z);
+      if (!taken) { addTreeAt(x, z); sendEvent({ t: "newtree", x, z }); }
+    }
+  }
+}
+
+function flash() { const f = $("flash"); f.classList.add("on"); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove("on"))); }
+
+function damageMe(amount) {                                 // you decide when YOU are hit
+  if (!running) return;
+  health = Math.max(0, health - amount);
+  flash(); sendMyState(true);
+  if (health <= 0) { sendEvent({ t: "lost" }); endVersus(false); }
+}
+
+function endVersus(iWon) {
+  running = false; counting = false; won = iWon; setCount(""); held.length = 0;
+  if (iWon) celebrate();
+  showEnd(iWon ? "YOU WIN!" : "YOU LOST", iWon, { next: false, again: false, rematch: true });
+}
+
+function shootVersus() {
+  const now = performance.now();
+  if (!running || ammo <= 0 || now - lastShot < 500) return;   // a short pause between shots
+  lastShot = now; ammo--;
+  bulletTo(spot, rayEnd(spot.x, spot.z, facing.x, facing.z, opp).end);
+  sendEvent({ t: "shot", x: spot.x, z: spot.z, dx: facing.x, dz: facing.z });
+}
+
+function meleeVersus() {
+  const now = performance.now();
+  if (!running || now - lastHit < 600) return;
+  lastHit = now; swing = 0.25;
+  sendEvent({ t: "melee", x: spot.x, z: spot.z });
+}
+
+function onShot(d) {                                        // your friend fired: did it reach you?
+  const now = performance.now();
+  const okDir = Math.abs(d.dx) + Math.abs(d.dz) === 1 && Math.abs(d.dx) <= 1 && Math.abs(d.dz) <= 1;
+  if (!running || !inField(d.x, d.z) || !Number.isInteger(d.dx) || !Number.isInteger(d.dz) || !okDir || now - oppLastShot < 300) return;
+  oppLastShot = now;
+  const line = rayEnd(d.x, d.z, d.dx, d.dz, spot);
+  bulletTo({ x: d.x, z: d.z }, line.end);
+  if (line.hit) damageMe(20);
+}
+
+function onMelee(d) {
+  const now = performance.now();
+  if (!running || !inField(d.x, d.z) || now - oppLastHit < 400) return;
+  oppLastHit = now;
+  rival.userData.pulse = 0.25;
+  if (Math.abs(spot.x - d.x) <= 2 && Math.abs(spot.z - d.z) <= 2) damageMe(20);
+}
+
+function onFriendState(s) {                                 // where your friend is, and how healthy
+  if (mode !== "versus" || !s || !inField(s.x, s.z)) return;
+  oppSeen = performance.now();
+  const before = opp.hp;
+  opp = { x: s.x, z: s.z, hp: Math.max(0, Math.min(100, Number(s.hp) || 0)) };
+  rival.userData.t = { x: s.x, z: -s.z };
+  if (Math.abs(s.fx) + Math.abs(s.fz) === 1) face(rival, s.fx, s.fz);
+  if (opp.hp < before) rival.userData.pulse = 0.35;
+  if (opp.hp <= 0 && running) endVersus(true);
+}
+
+function onEvent(d) {
+  if (!d || typeof d !== "object") return;
+  oppSeen = performance.now();
+  switch (d.t) {
+    case "start": if (!isHost && room) startVersus(Number(d.seed) | 0, false, !!d.swap); break;
+    case "shot": onShot(d); break;
+    case "melee": onMelee(d); break;
+    case "wall": if (mode === "versus" && !(d.x === spot.x && d.z === spot.z)) addWallAt(d.x, d.z); break;
+    case "tree": if (mode === "versus") removeTreeAt(d.x, d.z); break;
+    case "newtree": if (mode === "versus") addTreeAt(d.x, d.z); break;
+    case "lost": if (mode === "versus" && running) endVersus(true); break;
+    case "rematch": rematchThem = true; maybeRematch(); break;
+    case "bye": friendLeft(); break;
+  }
+}
+
+function friendLeft() {
+  if (mode !== "versus") return;
+  if (running || counting) { running = false; counting = false; setCount(""); showEnd("YOUR FRIEND LEFT", false, { next: false, again: false, rematch: false }); }
+  else { $("rematchB").style.display = "none"; $("mt").textContent = $("mt").textContent + " (friend left)"; }
+}
+
+function maybeRematch() {                                   // when both agree, the host starts a new fight with the sides swapped
+  if (rematchMe && rematchThem && isHost && room) {
+    const seed = Math.floor(Math.random() * 1e9), swap = !swapSides;
+    sendEvent({ t: "start", seed, swap });
+    startVersus(seed, true, swap);
+  }
+}
+
+// ---------- the connection through your Firebase database ----------
+let room = null;
+class Room {
+  constructor(code, me) {
+    this.code = "S" + code; this.me = me; this.h = {}; this.seen = new Set(); this.es = null;
+    this.closed = false; this.open = false; this.gotData = false; this.joinSent = false; this.timer = null; this.pending = null; this.lastSent = 0;
+  }
+  on(ev, f) { (this.h[ev] = this.h[ev] || []).push(f); }
+  emit(ev, a) { (this.h[ev] || []).slice().forEach(f => f(a)); }
+  url(path) { return `${RELAY_URL.replace(/\/+$/, "")}/chess/${this.code}${path}.json`; }   // same database area as the chess game, so no new rules are needed
+  start() {
+    this.es = new EventSource(this.url(""));
+    this.es.onopen = () => {
+      if (this.closed) return;
+      this.open = true;
+      if (this.me === "g" && !this.joinSent) { this.joinSent = true; this.event({ t: "join" }); }
+    };
+    const onEv = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } this.take(m.path, m.data); };
+    this.es.addEventListener("put", onEv);
+    this.es.addEventListener("patch", onEv);
+  }
+  take(path, data) {
+    if (path === "/") {
+      if (data) { this.gotData = true; if (data.msgs) this.items(data.msgs); if (data.p) this.states(data.p); }
+      else if (this.gotData) this.emit("event", { t: "bye" });                       // the whole game was deleted: the other player left
+    } else if (path === "/msgs") this.items(data);
+    else if (path === "/p") this.states(data);
+    else if (path.startsWith("/msgs/") && path.indexOf("/", 6) === -1) this.item(path.slice(6), data);
+    else if (path.startsWith("/p/") && path.indexOf("/", 3) === -1) this.states({ [path.slice(3)]: data });
+  }
+  items(obj) { if (obj) Object.keys(obj).sort().forEach(k => this.item(k, obj[k])); }
+  item(key, m) {
+    if (!m || typeof m !== "object" || this.seen.has(key)) return;
+    this.seen.add(key); this.gotData = true;
+    if (m.from !== this.me) this.emit("event", m.d);
+  }
+  states(obj) { if (obj) for (const who of Object.keys(obj)) if (who !== this.me && obj[who]) this.emit("state", obj[who]); }
+  event(d) {
+    if (this.closed && d.t !== "bye") return;
+    fetch(this.url("/msgs"), { method: "POST", body: JSON.stringify({ from: this.me, d, at: Date.now() }), keepalive: true }).catch(() => {});
+  }
+  state(s, now) {                                           // positions are written over the same spot each time (a few times a second)
+    this.pending = s;
+    if (this.timer && !now) return;
+    clearTimeout(this.timer);
+    const wait = now ? 0 : Math.max(0, 70 - (Date.now() - this.lastSent));
+    this.timer = setTimeout(() => {
+      this.timer = null; this.lastSent = Date.now();
+      if (this.closed) return;
+      fetch(this.url("/p/" + this.me), { method: "PUT", body: JSON.stringify(this.pending) }).catch(() => {});
+    }, wait);
+  }
+  close() {
+    if (this.closed) return;
+    if (this.open) this.event({ t: "bye" });
+    this.closed = true; this.open = false; clearTimeout(this.timer);
+    if (this.es) this.es.close();
+    if (this.me === "h") setTimeout(() => { fetch(this.url(""), { method: "PUT", body: "null", keepalive: true }).catch(() => {}); }, 1500);   // tidy up
+  }
+}
+const sendEvent = d => { if (room) room.event(d); };
+function sendMyState(now) { if (room && mode === "versus") room.state({ x: spot.x, z: spot.z, fx: facing.x, fz: facing.z, hp: health }, now); }
+setInterval(() => { if (mode === "versus") sendMyState(true); }, 2000);        // "I am still here"
+
+function closeNet() {
+  const r = room; room = null; isHost = false; rematchMe = rematchThem = false;
+  if (r) r.close();
+}
+
+// ---------- the "play with a friend" card ----------
+const PREFIX_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const newCode = () => Array.from({ length: 5 }, () => PREFIX_CHARS[Math.floor(Math.random() * PREFIX_CHARS.length)]).join("");
+const setMsg = t => { $("onMsg").textContent = t; };
+function onlineView(name) { $("onStart").hidden = name !== "start"; $("onWait").hidden = name !== "wait"; }
+let openedAt = 0, joinTimer = null;
+$("online").addEventListener("click", e => { if (performance.now() - openedAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);   // the tap that opened this card must not press a button inside it
+
+function showMenu() {
+  closeNet(); clearTimeout(joinTimer); clearWorld(); hideOverlays();
+  running = false; counting = false; won = false; held.length = 0;
+  setMode("menu"); place(player, 0, 0); player.rotation.y = 0;
+  $("menu").style.display = "flex";
+}
+function openOnline() {
+  closeNet(); hideOverlays(); $("online").style.display = "flex"; openedAt = performance.now(); onlineView("start");
+  setMsg(RELAY_URL ? "Create a game and send the code to your friend, or join with their code." : "Online play is not set up yet.");
+}
+
+async function relayFetch(rc, path, options) {
+  let res;
+  try { res = await fetch(rc.url(path), options); } catch (e) { throw { type: "network" }; }
+  if (res.status === 401 || res.status === 403) throw { type: "denied" };
+  if (res.status === 404) throw { type: "badurl" };
+  if (!res.ok) throw { type: "server-error" };
+  return res.json();
+}
+function netError(err) {
+  closeNet(); onlineView("start");
+  setMsg(err.type === "denied" ? "The game service refused the connection. Its rules may not be set up correctly."
+    : err.type === "badurl" ? "The game service address was not found. Check the address in the game file."
+    : "Can't reach the game service right now. Check your internet and try again.");
+}
+
+async function createGame(attempt = 0) {
+  if (!RELAY_URL) return setMsg("Online play is not set up yet.");
+  closeNet(); isHost = true; setMsg("Making your game...");
+  const code = newCode(), rc = room = new Room(code, "h");
+  try {
+    const old = await relayFetch(rc, "/meta");
+    if (room !== rc) return;
+    if (old && Date.now() - old.at < 6 * 3600 * 1000 && attempt < 5) return createGame(attempt + 1);   // that code is in use: pick another
+    await relayFetch(rc, "/meta", { method: "PUT", body: JSON.stringify({ at: Date.now(), game: "storm" }) });
+  } catch (err) { if (room === rc) netError(err); return; }
+  if (room !== rc) return;
+  let joined = false;
+  rc.on("event", d => {
+    if (!joined && d && d.t === "join") {                   // your friend arrived: pick the trees and start the countdown
+      joined = true;
+      const seed = Math.floor(Math.random() * 1e9);
+      rc.event({ t: "start", seed, swap: false });
+      startVersus(seed, true, false);
+    } else if (joined) onEvent(d);
+  });
+  rc.on("state", onFriendState);
+  rc.start();
+  $("codeBig").textContent = code;
+  $("linkOut").value = location.href.split(/[?#]/)[0] + "?join=" + code;
+  onlineView("wait"); setMsg("Keep this page open until your friend joins.");
+}
+
+async function joinGame(raw) {
+  const code = raw.trim().toUpperCase();
+  if (code.length !== 5) return setMsg("Type the 5 letters of your friend's code.");
+  if (!RELAY_URL) return setMsg("Online play is not set up yet.");
+  closeNet(); isHost = false; setMsg("Connecting...");
+  const rc = room = new Room(code, "g");
+  try {
+    const meta = await relayFetch(rc, "/meta");
+    if (room !== rc) return;
+    if (!meta) { closeNet(); onlineView("start"); return setMsg("Game not found. Check the code, and ask your friend to keep the game page open."); }
+  } catch (err) { if (room === rc) netError(err); return; }
+  rc.on("event", onEvent);
+  rc.on("state", onFriendState);
+  rc.start();
+  joinTimer = setTimeout(() => { if (room === rc && mode !== "versus") { closeNet(); onlineView("start"); setMsg("Could not connect. Check the code, and ask your friend to keep the game page open."); } }, 20000);
+}
+
+// ---------- every frame ----------
+const glide = (mesh, speed, dt) => {                        // smooth walking between grid squares
+  const t = mesh.userData.t, dx = t.x - mesh.position.x, dz = t.z - mesh.position.z, d = Math.hypot(dx, dz);
+  if (d > 0.001) { const s = Math.min(d, speed * dt); mesh.position.x += dx / d * s; mesh.position.z += dz / d * s; }
+};
+
+let lastTime = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (mode === "versus") versusFrame(dt);
+  if (running) {
+    if (mode === "solo") { acc += dt; while (acc >= 0.1 && running) { tick(); acc -= 0.1; } }
+    stepWait -= dt;
+    if (running && stepWait <= 0 && held.length) { const [dx, dz] = held[held.length - 1]; move(dx, dz); stepWait = 0.12; }
+  }
+  glide(player, 9, dt);
+  glide(rival, 9, dt);
+  enemies.forEach(e => glide(e.mesh, 1.6, dt));
+
+  for (const fx of [...effects]) {
+    fx.t += dt;
+    if (fx.type === "puff") {
+      fx.mesh.scale.setScalar(1 + 1.5 * Math.min(1, fx.t / 0.5));
+      if (fx.t > 0.55) { drop(fx.mesh); effects.splice(effects.indexOf(fx), 1); }
+    } else {
+      const k = Math.min(1, fx.t / 0.3);
+      fx.mesh.position.x += (fx.to.x - fx.mesh.position.x) * Math.min(1, dt * 12);
+      fx.mesh.position.z += (fx.to.z - fx.mesh.position.z) * Math.min(1, dt * 12);
+      if (k >= 1) { drop(fx.mesh); effects.splice(effects.indexOf(fx), 1); }
+    }
+  }
+  if (swing > 0) swing = Math.max(0, swing - dt);
+  player.scale.setScalar(1 + Math.sin(swing / 0.25 * Math.PI) * 0.3);        // a little pop when you hit
+  rival.userData.pulse = Math.max(0, (rival.userData.pulse || 0) - dt);
+  rival.scale.setScalar(1 + Math.sin(rival.userData.pulse / 0.35 * Math.PI) * 0.3);
+
+  stormPosts.forEach((post, i) => {
+    const a = i / stormPosts.length * Math.PI * 2;
+    post.position.set(Math.cos(a) * radius, 1, Math.sin(a) * radius);
+  });
+
+  if (won) {                                                // victory dance
+    danceTime += dt;
+    player.position.y = Math.abs(Math.sin(danceTime * 5)) * 2;
+    player.rotation.y += Math.PI * 2 * dt;
+    confetti.forEach(bit => { bit.position.y -= 3 * dt; bit.rotation.x += 3 * dt; if (bit.position.y < 0) bit.position.y = 14; });
+  } else player.position.y = 0;
+
+  if (mode === "versus") {
+    const offline = running && performance.now() - oppSeen > 12000 ? "   (friend offline?)" : "";
+    $("info").textContent = `You vs your friend   Wood: ${wood}   Ammo: ${ammo}${offline}`;
+    $("sh").style.width = Math.max(0, opp.hp) + "%";
+    $("hp").style.width = Math.max(0, health) + "%";
+    $("sht").textContent = "FRIEND  " + Math.max(0, opp.hp);
+    $("hpt").textContent = "YOU  " + Math.max(0, health);
+  } else {
+    $("info").textContent = `Round: ${level}   Wood: ${wood}   Ammo: ${ammo}   Time: ${Math.max(0, 60 - Math.floor(ticks / 10))}`;
+    $("sh").style.width = shield / 50 * 100 + "%";
+    $("hp").style.width = Math.max(0, health) + "%";
+    $("sht").textContent = "SHIELD  " + shield;
+    $("hpt").textContent = "HEALTH  " + Math.max(0, health);
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ---------- controls ----------
+const DIRS = { ArrowUp: [0, 1], w: [0, 1], ArrowDown: [0, -1], s: [0, -1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] };
+const holdOn = d => { if (!held.some(h => h[0] === d[0] && h[1] === d[1])) held.push(d); };
+const holdOff = d => { const i = held.findIndex(h => h[0] === d[0] && h[1] === d[1]); if (i >= 0) held.splice(i, 1); };
+const restart = () => { if (mode === "solo" && !running) startSolo(); };
+const next = () => { if (mode === "solo" && !running && won) nextRound(); };
+
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;                 // typing a game code is not a move
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (DIRS[k]) { e.preventDefault(); holdOn(DIRS[k]); }
+  else if (k === " ") { e.preventDefault(); build(); }
+  else if (k === "f") shoot();
+  else if (k === "g") attack();
+  else if (k === "n") next();
+  else if (k === "r") restart();
+});
+document.addEventListener("keyup", e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (DIRS[k]) holdOff(DIRS[k]);
+});
+document.querySelectorAll("#pad button").forEach(b => {
+  const d = b.dataset.d.split(",").map(Number);
+  b.addEventListener("pointerdown", e => { e.preventDefault(); holdOn(d); });
+  for (const type of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(type, () => holdOff(d));
+});
+$("bBuild").addEventListener("pointerdown", e => { e.preventDefault(); build(); });
+$("bShoot").addEventListener("pointerdown", e => { e.preventDefault(); shoot(); });
+$("bHit").addEventListener("pointerdown", e => { e.preventDefault(); attack(); });
+
+// menus and buttons
+const leaveOk = () => !(mode === "versus" && (running || counting)) || confirm("Leave this fight? Your friend will see that you left.");
+$("soloBtn").addEventListener("click", startSolo);
+$("vsBtn").addEventListener("click", openOnline);
+$("menuTop").addEventListener("click", () => { if (leaveOk()) showMenu(); });
+$("menuB").addEventListener("click", showMenu);
+$("nextB").addEventListener("click", next);
+$("againB").addEventListener("click", startSolo);
+$("rematchB").addEventListener("click", () => {
+  rematchMe = true; sendEvent({ t: "rematch" });
+  $("rematchB").textContent = rematchThem ? "Starting..." : "Waiting for your friend...";
+  maybeRematch();
+});
+document.querySelector(".home-btn").addEventListener("click", e => {
+  if (!leaveOk()) { e.preventDefault(); return; }
+  closeNet();                                               // tells your friend you left
+});
+$("createBtn").addEventListener("click", () => createGame());
+$("joinBtn").addEventListener("click", () => joinGame($("codeIn").value));
+$("codeIn").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+$("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") joinGame($("codeIn").value); });
+$("backBtn").addEventListener("click", showMenu);
+$("copyBtn").addEventListener("click", () => {
+  const link = $("linkOut").value;
+  (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
+    () => { $("copyBtn").textContent = "Copied!"; setTimeout(() => { $("copyBtn").textContent = "Copy"; }, 1500); },
+    () => { $("linkOut").select(); });
+});
+if (navigator.share) $("shareBtn").hidden = false;
+$("shareBtn").addEventListener("click", () => {
+  navigator.share({ title: "Storm Builder", text: "Fight me in Storm Builder! Game code: " + $("codeBig").textContent, url: $("linkOut").value }).catch(() => {});
+});
+
+place(player, 0, 0); place(rival, 0, 0);                   // give both robots a starting spot before the first frame
+setMode("menu");
+requestAnimationFrame(frame);
+const joinParam = new URLSearchParams(location.search).get("join");   // an invite link opens straight into joining
+if (joinParam) {
+  openOnline();
+  $("codeIn").value = joinParam.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
+  joinGame($("codeIn").value);
+}
+</script>
+</body>
+</html>
