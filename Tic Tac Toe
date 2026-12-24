@@ -1,1 +1,1054 @@
+from pathlib import Path
 
+html = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07152f">
+<title>Tic Tac Toe Arena</title>
+<style>
+:root {
+  --bg: #07152f;
+  --panel: rgba(15, 35, 70, .88);
+  --panel2: rgba(21, 47, 88, .9);
+  --line: rgba(151, 190, 255, .18);
+  --text: #f4f8ff;
+  --muted: #a9bad7;
+  --cyan: #55d8ff;
+  --blue: #5685ff;
+  --pink: #ff71b8;
+  --green: #43dfa0;
+  --gold: #ffd36b;
+  --danger: #ff7d89;
+  --shadow: 0 24px 70px rgba(0,0,0,.34);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; color: var(--text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background:
+    radial-gradient(900px 500px at 10% 5%, rgba(49,112,255,.23), transparent 60%),
+    radial-gradient(700px 500px at 95% 90%, rgba(0,205,220,.13), transparent 60%),
+    linear-gradient(145deg, #061126, #0a1c3c 55%, #07152e);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 14px;
+}
+button, input { font: inherit; }
+button { cursor: pointer; }
+.app { width: min(100%, 980px); margin: auto; }
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 auto 16px; width:min(100%,760px); }
+.brand { display:flex; gap:11px; align-items:center; font-weight:850; letter-spacing:.02em; }
+.brand-icon {
+  width:42px; height:42px; border-radius:14px; display:grid; place-items:center;
+  background:linear-gradient(135deg,var(--blue),#29c6e8); box-shadow:0 8px 26px #2465db55;
+  font-size:22px;
+}
+.brand small { display:block; color:var(--muted); font-size:11px; letter-spacing:.16em; font-weight:700; margin-top:2px; }
+.sound-btn,.quiet-btn {
+  border:1px solid var(--line); background:rgba(16,37,74,.8); color:var(--text);
+  border-radius:13px; padding:10px 13px; font-weight:750; transition:.2s;
+}
+.sound-btn:hover,.quiet-btn:hover { border-color:#6ebeff; transform:translateY(-1px); }
+.screen { display:none; width:min(100%,760px); margin:0 auto; }
+.screen.active { display:block; animation:appear .32s ease both; }
+@keyframes appear { from{opacity:0;transform:translateY(9px)} to{opacity:1;transform:translateY(0)} }
+.panel {
+  background:linear-gradient(155deg,rgba(20,44,83,.94),rgba(9,26,55,.96));
+  border:1px solid var(--line); border-radius:26px; padding:clamp(22px,4vw,38px);
+  box-shadow:var(--shadow); backdrop-filter:blur(12px);
+}
+.hero { text-align:center; padding:clamp(28px,6vw,58px) 20px; overflow:hidden; position:relative; }
+.hero:before,.hero:after {
+  content:""; position:absolute; border-radius:50%; filter:blur(2px); pointer-events:none;
+}
+.hero:before { width:210px;height:210px;top:-115px;left:-80px;background:#438aff25; }
+.hero:after { width:230px;height:230px;bottom:-150px;right:-85px;background:#22d3c425; }
+.eyebrow { color:var(--cyan); font-size:12px; letter-spacing:.2em; font-weight:850; text-transform:uppercase; }
+h1 { font-size:clamp(36px,7vw,64px); line-height:1.02; margin:13px 0 12px; letter-spacing:-.055em; }
+.gradient-text { background:linear-gradient(90deg,#fff,#91e8ff 48%,#9baeff); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.subtitle { color:var(--muted); line-height:1.65; max-width:520px; margin:0 auto; }
+.mark-preview { display:flex; gap:17px; justify-content:center; margin:28px 0 30px; }
+.preview-mark {
+  width:64px;height:64px;display:grid;place-items:center;border-radius:19px;
+  background:linear-gradient(145deg,#102b57,#0a1d3d); border:1px solid var(--line);
+  font-size:40px;font-weight:900;box-shadow:0 12px 28px #0003;
+}
+.preview-mark.x {color:var(--cyan)} .preview-mark.o {color:var(--pink)}
+.button-stack { display:grid; gap:12px; max-width:390px; margin:0 auto; }
+.primary,.secondary,.danger-btn {
+  border:0; border-radius:15px; min-height:52px; padding:14px 19px; font-weight:850;
+  transition:transform .18s,filter .18s,box-shadow .18s;
+}
+.primary { color:#06152e; background:linear-gradient(100deg,#69e5ff,#7ea0ff); box-shadow:0 10px 28px #4d9dff30; }
+.secondary { color:var(--text); background:linear-gradient(105deg,#1d4278,#17325e); border:1px solid #6ba7ff35; }
+.danger-btn { color:#fff; background:linear-gradient(100deg,#c34d72,#923e6b); }
+.primary:hover,.secondary:hover,.danger-btn:hover { transform:translateY(-2px); filter:brightness(1.08); }
+.primary:disabled,.secondary:disabled,.danger-btn:disabled { opacity:.48; cursor:not-allowed; transform:none; }
+.back-row { display:flex; justify-content:flex-start; margin-bottom:15px; }
+.heading { margin:0 0 8px; font-size:clamp(25px,4vw,34px); letter-spacing:-.035em; }
+.section-note { margin:0 0 24px; color:var(--muted); line-height:1.6; }
+.levels { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:22px 0; }
+.level-card {
+  text-align:left; padding:17px 14px; border-radius:17px; border:1px solid var(--line);
+  color:var(--text); background:rgba(8,25,53,.65); transition:.2s;
+}
+.level-card strong { display:block; font-size:16px; margin-bottom:6px; }
+.level-card span { color:var(--muted); font-size:12px; line-height:1.45; }
+.level-card.selected { border-color:var(--cyan); background:rgba(47,134,208,.2); box-shadow:0 0 0 2px #52d9ff18 inset; }
+.online-form { display:grid; grid-template-columns:1fr auto; gap:10px; }
+.text-input {
+  width:100%; min-width:0; border:1px solid #7aa7df38; background:#071a37; color:var(--text);
+  border-radius:14px; padding:15px 16px; outline:none; min-height:52px;
+}
+.text-input:focus { border-color:var(--cyan); box-shadow:0 0 0 3px #55d8ff1b; }
+.text-input::placeholder { color:#8197b9; }
+.input-label { display:block; color:#dbe9ff; font-size:13px; font-weight:750; margin:18px 0 8px; }
+.hint { color:var(--muted); font-size:12px; line-height:1.55; margin-top:12px; }
+.divider { display:flex; align-items:center; gap:12px; color:#8298bb; font-size:11px; letter-spacing:.16em; font-weight:800; margin:21px 0; }
+.divider:before,.divider:after { content:"";height:1px;background:var(--line);flex:1; }
+#onlineMessage,#globalMessage { margin-top:13px; min-height:20px; color:var(--gold); font-size:13px; line-height:1.5; }
+.game-panel { padding:clamp(16px,3.5vw,29px); }
+.game-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:17px; }
+.game-title { font-size:23px; font-weight:900; letter-spacing:-.03em; }
+.mode-pill { color:var(--cyan); background:#42c8ff16; border:1px solid #52d7ff35; border-radius:30px; padding:7px 11px; font-size:11px; font-weight:850; letter-spacing:.1em; text-transform:uppercase; }
+.room-strip {
+  display:none; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  background:#071a37; border:1px solid var(--line); border-radius:15px; padding:12px 14px; margin-bottom:14px;
+}
+.room-code { font-size:19px; font-weight:950; letter-spacing:.19em; color:var(--gold); }
+.room-strip small { display:block; color:var(--muted); font-size:11px; letter-spacing:0; margin-bottom:3px; }
+.room-actions { display:flex; gap:7px; flex-wrap:wrap; }
+.small-btn { border:1px solid var(--line); color:#eaf3ff; background:#18345d; padding:8px 11px; border-radius:10px; font-size:12px; font-weight:800; }
+.status-box {
+  display:flex; align-items:center; justify-content:center; text-align:center; min-height:58px;
+  padding:12px; background:linear-gradient(90deg,#163765aa,#112c52aa); border:1px solid var(--line);
+  border-radius:15px; margin-bottom:17px; color:#eaf5ff; font-weight:850; font-size:16px;
+}
+.status-box .substatus { display:block; color:var(--muted); font-size:11px; font-weight:600; margin-top:4px; }
+.board-wrap { width:min(100%,440px); margin:0 auto; }
+.board {
+  width:100%; aspect-ratio:1; position:relative; display:grid; grid-template-columns:repeat(3,1fr);
+  grid-template-rows:repeat(3,1fr); gap:10px; padding:8px; border-radius:22px;
+  background:linear-gradient(145deg,#183968,#0c2145); border:1px solid #7fbaff25;
+  box-shadow:inset 0 1px 0 #ffffff0b,0 18px 42px #0004;
+}
+.cell {
+  min-width:0; border:1px solid #9bcaff1c; border-radius:17px; background:linear-gradient(145deg,#0b1f40,#102a51);
+  color:white; font-size:clamp(42px,12vw,82px); font-weight:950; display:grid; place-items:center;
+  line-height:1; padding:0; transition:background .15s,transform .15s,border-color .15s;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+}
+.cell:not(:disabled):hover { background:linear-gradient(145deg,#153768,#15325d); border-color:#67cfff77; transform:scale(.985); }
+.cell:disabled { cursor:default; }
+.cell.x { color:var(--cyan); text-shadow:0 0 25px #58dfff55; }
+.cell.o { color:var(--pink); text-shadow:0 0 25px #ff75ba55; }
+.cell.last-move { background:linear-gradient(145deg,#173f70,#17315b); border-color:#77d7ff80; }
+.winline { position:absolute; inset:8px; width:calc(100% - 16px); height:calc(100% - 16px); pointer-events:none; overflow:visible; }
+.winline line { stroke:var(--gold); stroke-width:7; stroke-linecap:round; stroke-dasharray:420; stroke-dashoffset:420; filter:drop-shadow(0 0 7px #ffd36b99); animation:drawWin .55s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes drawWin { to { stroke-dashoffset:0; } }
+.result-box { display:none; text-align:center; margin:18px auto 0; padding:14px; border:1px solid #ffd36b50; border-radius:15px; background:#ffd36b0d; }
+.result-box.show { display:block; animation:appear .3s ease; }
+.result-title { font-weight:950; font-size:22px; margin-bottom:4px; }
+.result-note { color:var(--muted); font-size:12px; }
+.game-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:17px; }
+.game-actions button { min-width:135px; }
+.online-extra { display:none; margin-top:20px; border-top:1px solid var(--line); padding-top:18px; }
+.waiting-note { display:none; color:var(--gold); font-size:13px; line-height:1.5; margin:10px 0; text-align:center; }
+.chat-box { background:#071a37; border:1px solid var(--line); border-radius:16px; overflow:hidden; margin-top:15px; }
+.chat-head { padding:11px 14px; border-bottom:1px solid var(--line); font-weight:850; font-size:13px; display:flex; justify-content:space-between; }
+.chat-head span { color:var(--muted); font-size:11px; font-weight:600; }
+.chat-messages { height:170px; overflow:auto; padding:12px; display:flex; flex-direction:column; gap:9px; }
+.chat-message { max-width:88%; align-self:flex-start; background:#17365f; border:1px solid #8bbcff20; padding:8px 10px; border-radius:12px 12px 12px 3px; }
+.chat-message.mine { align-self:flex-end; background:#164c68; border-radius:12px 12px 3px 12px; }
+.chat-meta { color:#9db6d8; font-size:10px; margin-bottom:3px; }
+.chat-text { color:#f0f6ff; font-size:13px; line-height:1.4; overflow-wrap:anywhere; white-space:pre-wrap; }
+.chat-compose { display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); }
+.chat-compose .text-input { min-height:42px; padding:10px 12px; font-size:13px; }
+.chat-compose button { min-height:42px; padding:9px 14px; }
+.footer-note { text-align:center; color:#8197b8; font-size:11px; margin-top:16px; line-height:1.5; }
+.hidden { display:none !important; }
+@media (max-width:600px) {
+  body { padding:12px 10px; align-items:flex-start; }
+  .topbar { margin-bottom:12px; }
+  .panel { border-radius:21px; }
+  .levels { gap:7px; }
+  .level-card { padding:13px 10px; }
+  .level-card strong { font-size:14px; }
+  .level-card span { font-size:11px; }
+  .online-form { grid-template-columns:1fr; }
+  .online-form button { width:100%; }
+  .board { gap:7px; padding:6px; border-radius:17px; }
+  .cell { border-radius:13px; }
+  .winline { inset:6px; width:calc(100% - 12px); height:calc(100% - 12px); }
+  .game-actions button { flex:1 1 42%; }
+  .room-strip { align-items:flex-start; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*:before,*:after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><div class="brand-icon">✕<span style="color:#ffb4d7">○</span></div><div>TIC TAC TOE<small>ARENA · PLAY TOGETHER</small></div></div>
+    <button class="sound-btn" id="soundToggle" type="button" aria-pressed="true">♫ Sound On</button>
+  </div>
+
+  <section class="screen active" id="homeScreen">
+    <div class="panel hero">
+      <div class="eyebrow">The classic, upgraded</div>
+      <h1><span class="gradient-text">Tic Tac Toe</span><br>Arena</h1>
+      <p class="subtitle">Challenge a clever bot or invite a friend anywhere in the world. Three in a row takes the round.</p>
+      <div class="mark-preview"><div class="preview-mark x">X</div><div class="preview-mark o">O</div></div>
+      <div class="button-stack">
+        <button class="primary" id="goBot" type="button">🤖 Play with Bot</button>
+        <button class="secondary" id="goOnline" type="button">🌐 Play with Online Friend</button>
+      </div>
+    </div>
+    <p class="footer-note">Made for quick matches on phones, tablets and computers.</p>
+  </section>
+
+  <section class="screen" id="botSetupScreen">
+    <div class="back-row"><button class="quiet-btn" data-home type="button">← Back</button></div>
+    <div class="panel">
+      <div class="eyebrow">Choose your challenge</div>
+      <h2 class="heading">Play with the Bot</h2>
+      <p class="section-note">You play as <b style="color:var(--cyan)">X</b>. The bot plays as <b style="color:var(--pink)">O</b>.</p>
+      <div class="levels">
+        <button class="level-card selected" data-level="1" type="button"><strong>Level 1 · Easy</strong><span>Relaxed play with random moves.</span></button>
+        <button class="level-card" data-level="2" type="button"><strong>Level 2 · Medium</strong><span>Looks for wins and blocks your lines.</span></button>
+        <button class="level-card" data-level="3" type="button"><strong>Level 3 · Hard</strong><span>Uses strategy. It will not make a careless move.</span></button>
+      </div>
+      <button class="primary" id="startBot" type="button" style="width:100%">Start Match →</button>
+    </div>
+  </section>
+
+  <section class="screen" id="onlineSetupScreen">
+    <div class="back-row"><button class="quiet-btn" data-home type="button">← Back</button></div>
+    <div class="panel">
+      <div class="eyebrow">Bring a friend into the arena</div>
+      <h2 class="heading">Online Multiplayer</h2>
+      <p class="section-note">Create a private room and share its code, or enter the code your friend sent you.</p>
+      <label class="input-label" for="playerName">Your display name (optional)</label>
+      <input class="text-input" id="playerName" maxlength="18" autocomplete="nickname" placeholder="Example: Alex">
+      <label class="input-label" for="roomCodeInput">Friend's room code</label>
+      <div class="online-form">
+        <input class="text-input" id="roomCodeInput" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="Enter code, e.g. A7K9P2">
+        <button class="secondary" id="joinRoom" type="button">Join Room</button>
+      </div>
+      <div class="divider">OR</div>
+      <button class="primary" id="createRoom" type="button" style="width:100%">＋ Create a Game</button>
+      <div id="onlineMessage" role="status" aria-live="polite"></div>
+      <p class="hint">Online play requires your Firebase project settings in this HTML file, plus Firebase Anonymous Authentication and Realtime Database enabled. The setup notes are included below the code instructions.</p>
+    </div>
+  </section>
+
+  <section class="screen" id="gameScreen">
+    <div class="back-row"><button class="quiet-btn" id="gameHome" type="button">← Home</button></div>
+    <div class="panel game-panel">
+      <div class="game-header">
+        <div class="game-title" id="gameTitle">Match</div>
+        <div class="mode-pill" id="modePill">BOT MATCH</div>
+      </div>
+
+      <div class="room-strip" id="roomStrip">
+        <div><small>YOUR ROOM CODE</small><div class="room-code" id="roomCodeDisplay">------</div></div>
+        <div class="room-actions">
+          <button class="small-btn" id="copyCode" type="button">Copy Code</button>
+          <button class="small-btn" id="copyLink" type="button">Copy Link</button>
+          <button class="small-btn" id="shareWhatsApp" type="button">WhatsApp ↗</button>
+        </div>
+      </div>
+
+      <div class="status-box" id="statusBox" aria-live="polite">Your turn · X</div>
+      <div class="board-wrap">
+        <div class="board" id="board" role="group" aria-label="Tic Tac Toe board">
+          <button class="cell" data-cell="0" type="button" aria-label="Cell 1"></button>
+          <button class="cell" data-cell="1" type="button" aria-label="Cell 2"></button>
+          <button class="cell" data-cell="2" type="button" aria-label="Cell 3"></button>
+          <button class="cell" data-cell="3" type="button" aria-label="Cell 4"></button>
+          <button class="cell" data-cell="4" type="button" aria-label="Cell 5"></button>
+          <button class="cell" data-cell="5" type="button" aria-label="Cell 6"></button>
+          <button class="cell" data-cell="6" type="button" aria-label="Cell 7"></button>
+          <button class="cell" data-cell="7" type="button" aria-label="Cell 8"></button>
+          <button class="cell" data-cell="8" type="button" aria-label="Cell 9"></button>
+          <svg class="winline" id="winSvg" viewBox="0 0 300 300" aria-hidden="true"></svg>
+        </div>
+      </div>
+
+      <div class="result-box" id="resultBox">
+        <div class="result-title" id="resultTitle">You won!</div>
+        <div class="result-note" id="resultNote">Nice play.</div>
+      </div>
+      <div class="game-actions">
+        <button class="primary" id="againBtn" type="button">Play Again</button>
+        <button class="secondary hidden" id="rematchBtn" type="button">Request Rematch</button>
+      </div>
+
+      <div class="online-extra" id="onlineExtra">
+        <div class="waiting-note" id="waitingNote">Room created. Share the code with your friend. The match begins when they join.</div>
+        <div id="rematchNote" class="hint" style="text-align:center"></div>
+        <div class="chat-box">
+          <div class="chat-head">💬 Match Chat <span>Messages are visible to both players</span></div>
+          <div class="chat-messages" id="chatMessages" aria-live="polite"></div>
+          <form class="chat-compose" id="chatForm">
+            <input class="text-input" id="chatInput" maxlength="240" placeholder="Write a message…" autocomplete="off" aria-label="Chat message">
+            <button class="primary" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <p class="footer-note">Tip: On mobile, rotate your phone if you prefer a wider view.</p>
+  </section>
+  <div id="globalMessage" role="status" aria-live="polite"></div>
+</div>
+
+<!-- Firebase compat SDKs keep this project in one HTML file. -->
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script>
+/* ------------------------------------------------------------------
+   1) FIREBASE SETUP
+   Replace every placeholder with the matching value from Firebase.
+   Firebase Console > Project settings > Your apps > Web app config.
+------------------------------------------------------------------- */
+const firebaseConfig = {
+  apiKey: "PASTE_YOUR_API_KEY",
+  authDomain: "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
+  databaseURL: "PASTE_YOUR_DATABASE_URL",
+  projectId: "PASTE_YOUR_PROJECT_ID",
+  storageBucket: "PASTE_YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "PASTE_YOUR_MESSAGING_SENDER_ID",
+  appId: "PASTE_YOUR_APP_ID"
+};
+
+const $ = (id) => document.getElementById(id);
+const screens = ["homeScreen", "botSetupScreen", "onlineSetupScreen", "gameScreen"];
+let selectedLevel = 1;
+let gameMode = "bot";
+let localGame = null;
+let aiBusy = false;
+let roomRef = null;
+let roomCode = "";
+let myUid = null;
+let myRole = null;
+let roomData = null;
+let roomListener = null;
+let previousRoomData = null;
+let firebaseApp = null;
+let auth = null;
+let database = null;
+let audioContext = null;
+let soundEnabled = true;
+let musicTimer = null;
+let musicStep = 0;
+let lastMoveIndex = -1;
+
+function showScreen(id) {
+  screens.forEach(name => $(name).classList.toggle("active", name === id));
+  $("globalMessage").textContent = "";
+}
+function setOnlineMessage(message, isError = false) {
+  $("onlineMessage").textContent = message || "";
+  $("onlineMessage").style.color = isError ? "var(--danger)" : "var(--gold)";
+}
+function showGlobalMessage(message) {
+  $("globalMessage").textContent = message || "";
+}
+function makeDisplayName(role) {
+  const entered = $("playerName").value.trim().replace(/\s+/g, " ").slice(0,18);
+  return entered || (role === "X" ? "Player X" : "Player O");
+}
+function escapeText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[ch]));
+}
+
+/* ------------------------------------------------------------------
+   2) ORIGINAL SOUND EFFECTS + PROCEDURAL BACKGROUND MUSIC
+   These sounds are generated by Web Audio. No audio files or
+   copyrighted music are downloaded.
+------------------------------------------------------------------- */
+async function getAudio() {
+  if (!soundEnabled) return null;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioContext) audioContext = new AudioCtx();
+    if (audioContext.state === "suspended") await audioContext.resume();
+    return audioContext;
+  } catch (error) {
+    console.warn("Audio is unavailable:", error);
+    return null;
+  }
+}
+async function tone(frequency, duration = 0.12, type = "sine", volume = 0.055, delay = 0) {
+  const ctx = await getAudio();
+  if (!ctx) return;
+  const start = ctx.currentTime + delay;
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.025);
+}
+function playMoveSound(mark) {
+  if (!soundEnabled) return;
+  const base = mark === "X" ? 570 : 720;
+  tone(base, .095, "triangle", .045);
+  tone(base * 1.48, .07, "sine", .018, .035);
+}
+function playStartSound() {
+  if (!soundEnabled) return;
+  [392, 494, 587, 784].forEach((f,i) => tone(f, .22, "sine", .035, i * .095));
+}
+function playWinSound() {
+  if (!soundEnabled) return;
+  [523,659,784,1047,1318].forEach((f,i) => tone(f, .28, "triangle", .06, i * .105));
+}
+function playLoseSound() {
+  if (!soundEnabled) return;
+  [494,392,330,247].forEach((f,i) => tone(f, .34, "sawtooth", .027, i * .14));
+}
+function playDrawSound() {
+  if (!soundEnabled) return;
+  [440,554,440,554].forEach((f,i) => tone(f, .19, "sine", .04, i * .15));
+}
+function startMusic() {
+  if (!soundEnabled) return;
+  stopMusic();
+  playStartSound();
+  musicStep = 0;
+  const melody = [659,784,587,659,494,587,523,659,440,523,494,587,392,494,440,523];
+  musicTimer = setInterval(() => {
+    if (!soundEnabled) { stopMusic(); return; }
+    const note = melody[musicStep % melody.length];
+    tone(note, .30, "sine", .012);
+    if (musicStep % 4 === 0) tone(note / 2, .42, "triangle", .009);
+    musicStep++;
+  }, 430);
+}
+function stopMusic() {
+  if (musicTimer) clearInterval(musicTimer);
+  musicTimer = null;
+}
+$("soundToggle").addEventListener("click", async () => {
+  soundEnabled = !soundEnabled;
+  $("soundToggle").textContent = soundEnabled ? "♫ Sound On" : "♪ Sound Off";
+  $("soundToggle").setAttribute("aria-pressed", String(soundEnabled));
+  if (!soundEnabled) stopMusic();
+  else {
+    await getAudio();
+    if ((gameMode === "bot" && localGame?.status === "playing") ||
+        (gameMode === "online" && roomData?.status === "playing")) startMusic();
+  }
+});
+
+/* ------------------------------------------------------------------
+   3) NAVIGATION AND BOT DIFFICULTY
+------------------------------------------------------------------- */
+$("goBot").addEventListener("click", () => showScreen("botSetupScreen"));
+$("goOnline").addEventListener("click", () => {
+  showScreen("onlineSetupScreen");
+  setOnlineMessage("");
+});
+document.querySelectorAll("[data-home]").forEach(btn => btn.addEventListener("click", () => showScreen("homeScreen")));
+document.querySelectorAll("[data-level]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedLevel = Number(btn.dataset.level);
+    document.querySelectorAll("[data-level]").forEach(card => card.classList.toggle("selected", card === btn));
+  });
+});
+$("startBot").addEventListener("click", startBotGame);
+$("gameHome").addEventListener("click", leaveGame);
+$("againBtn").addEventListener("click", () => {
+  if (gameMode === "bot") startBotGame();
+});
+$("rematchBtn").addEventListener("click", acceptRematch);
+$("board").addEventListener("click", event => {
+  const cell = event.target.closest("[data-cell]");
+  if (!cell) return;
+  const index = Number(cell.dataset.cell);
+  if (gameMode === "bot") makeLocalMove(index);
+  else makeOnlineMove(index);
+});
+$("chatForm").addEventListener("submit", sendChatMessage);
+$("createRoom").addEventListener("click", createOnlineRoom);
+$("joinRoom").addEventListener("click", joinOnlineRoom);
+$("roomCodeInput").addEventListener("input", () => {
+  $("roomCodeInput").value = $("roomCodeInput").value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,8);
+});
+$("copyCode").addEventListener("click", () => copyText(roomCode));
+$("copyLink").addEventListener("click", () => copyText(inviteUrl()));
+$("shareWhatsApp").addEventListener("click", shareInvite);
+
+function startBotGame() {
+  leaveOnlineListener();
+  gameMode = "bot";
+  aiBusy = false;
+  lastMoveIndex = -1;
+  localGame = { board:Array(9).fill(null), turn:"X", status:"playing", winner:null, winningLine:null, level:selectedLevel, lastMove:-1 };
+  $("gameTitle").textContent = "You vs Bot";
+  $("modePill").textContent = "LEVEL " + selectedLevel + " · " + ["","EASY","MEDIUM","HARD"][selectedLevel];
+  $("roomStrip").style.display = "none";
+  $("onlineExtra").style.display = "none";
+  $("waitingNote").style.display = "none";
+  $("rematchBtn").classList.add("hidden");
+  $("againBtn").classList.remove("hidden");
+  $("resultBox").classList.remove("show");
+  showScreen("gameScreen");
+  renderLocalGame();
+  getAudio().then(() => startMusic());
+}
+
+/* ------------------------------------------------------------------
+   4) TIC TAC TOE RULES AND BOT AI
+------------------------------------------------------------------- */
+const WIN_COMBOS = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+function findWinningLine(board) {
+  for (const combo of WIN_COMBOS) {
+    const [a,b,c] = combo;
+    if (board[a] && board[a] === board[b] && board[a] === board[c]) return combo;
+  }
+  return null;
+}
+function emptyCells(board) {
+  return board.map((value,index) => value === null ? index : -1).filter(index => index !== -1);
+}
+function getBotMove(board, level) {
+  const available = emptyCells(board);
+  if (!available.length) return -1;
+  if (level === 1) return available[Math.floor(Math.random() * available.length)];
+
+  // Medium: take a winning move, block the player's winning move, prefer center/corners.
+  if (level === 2) {
+    for (const mark of ["O","X"]) {
+      for (const index of available) {
+        const test = board.slice(); test[index] = mark;
+        if (findWinningLine(test)) return index;
+      }
+    }
+    if (board[4] === null) return 4;
+    const corners = [0,2,6,8].filter(i => board[i] === null);
+    if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
+    return available[Math.floor(Math.random() * available.length)];
+  }
+
+  // Hard: minimax searches every possible continuation. It will not lose.
+  function minimax(position, player, depth) {
+    const line = findWinningLine(position);
+    if (line) return position[line[0]] === "O" ? 10 - depth : depth - 10;
+    const moves = emptyCells(position);
+    if (!moves.length) return 0;
+    if (player === "O") {
+      let best = -Infinity;
+      for (const move of moves) {
+        position[move] = "O";
+        best = Math.max(best, minimax(position, "X", depth + 1));
+        position[move] = null;
+      }
+      return best;
+    } else {
+      let best = Infinity;
+      for (const move of moves) {
+        position[move] = "X";
+        best = Math.min(best, minimax(position, "O", depth + 1));
+        position[move] = null;
+      }
+      return best;
+    }
+  }
+  let bestMove = available[0], bestScore = -Infinity;
+  for (const move of available) {
+    board[move] = "O";
+    const score = minimax(board, "X", 0);
+    board[move] = null;
+    if (score > bestScore) { bestScore = score; bestMove = move; }
+  }
+  return bestMove;
+}
+function makeLocalMove(index) {
+  if (!localGame || localGame.status !== "playing" || aiBusy || localGame.turn !== "X") return;
+  if (!Number.isInteger(index) || index < 0 || index > 8 || localGame.board[index] !== null) return;
+  applyLocalMove(index, "X");
+  if (localGame.status === "playing") {
+    aiBusy = true;
+    renderLocalGame();
+    window.setTimeout(() => {
+      if (!localGame || localGame.status !== "playing") { aiBusy = false; return; }
+      const move = getBotMove(localGame.board, localGame.level);
+      if (move >= 0) applyLocalMove(move, "O");
+      aiBusy = false;
+      renderLocalGame();
+    }, 440);
+  }
+}
+function applyLocalMove(index, mark) {
+  localGame.board[index] = mark;
+  localGame.lastMove = index;
+  playMoveSound(mark);
+  const line = findWinningLine(localGame.board);
+  if (line) {
+    localGame.status = "finished";
+    localGame.winner = mark;
+    localGame.winningLine = line;
+    stopMusic();
+    if (mark === "X") {
+      $("resultTitle").textContent = "You won!";
+      $("resultNote").textContent = "Great move. You lined up three in a row.";
+      playWinSound();
+    } else {
+      $("resultTitle").textContent = "You lost.";
+      $("resultNote").textContent = "The bot got three in a row. Try another round!";
+      playLoseSound();
+    }
+    $("resultBox").classList.add("show");
+  } else if (emptyCells(localGame.board).length === 0) {
+    localGame.status = "finished";
+    localGame.winner = "draw";
+    localGame.winningLine = null;
+    $("resultTitle").textContent = "It's a draw!";
+    $("resultNote").textContent = "Nobody took the round. Play again?";
+    $("resultBox").classList.add("show");
+    stopMusic(); playDrawSound();
+  } else {
+    localGame.turn = mark === "X" ? "O" : "X";
+  }
+}
+function renderLocalGame() {
+  if (!localGame) return;
+  renderBoard(localGame.board, localGame.winningLine, localGame.lastMove);
+  if (localGame.status === "finished") {
+    $("statusBox").textContent = localGame.winner === "draw" ? "Round complete · Draw" : (localGame.winner === "X" ? "Round complete · You won" : "Round complete · You lost");
+  } else {
+    $("statusBox").textContent = aiBusy ? "Bot is thinking…" : (localGame.turn === "X" ? "Your turn · X" : "Bot's turn · O");
+  }
+  $("resultBox").classList.toggle("show", localGame.status === "finished");
+  $("againBtn").textContent = localGame.status === "finished" ? "Play Again" : "Restart Match";
+}
+function renderBoard(board, winningLine, lastMove) {
+  document.querySelectorAll("[data-cell]").forEach((cell,index) => {
+    const mark = board[index];
+    cell.textContent = mark || "";
+    cell.classList.toggle("x", mark === "X");
+    cell.classList.toggle("o", mark === "O");
+    cell.classList.toggle("last-move", index === lastMove);
+    cell.disabled = Boolean(mark) || (gameMode === "bot" ? (!localGame || localGame.status !== "playing" || localGame.turn !== "X" || aiBusy) : (!roomData || roomData.status !== "playing" || roomData.turn !== myRole));
+    cell.setAttribute("aria-label", "Cell " + (index+1) + (mark ? ", " + mark : ", empty"));
+  });
+  const svg = $("winSvg");
+  svg.innerHTML = "";
+  if (winningLine && winningLine.length === 3) {
+    const a = winningLine[0], c = winningLine[2];
+    const x1 = 50 + (a % 3) * 100, y1 = 50 + Math.floor(a / 3) * 100;
+    const x2 = 50 + (c % 3) * 100, y2 = 50 + Math.floor(c / 3) * 100;
+    const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    line.setAttribute("x1",x1); line.setAttribute("y1",y1);
+    line.setAttribute("x2",x2); line.setAttribute("y2",y2);
+    svg.appendChild(line);
+  }
+}
+
+/* ------------------------------------------------------------------
+   5) FIREBASE CONNECTION, ROOM CREATION AND JOINING
+------------------------------------------------------------------- */
+function firebaseConfigured() {
+  return firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("PASTE_") &&
+    firebaseConfig.projectId && !firebaseConfig.projectId.startsWith("PASTE_") &&
+    firebaseConfig.databaseURL && !firebaseConfig.databaseURL.startsWith("PASTE_") &&
+    firebaseConfig.appId && !firebaseConfig.appId.startsWith("PASTE_");
+}
+async function ensureFirebase() {
+  if (!firebaseConfigured()) {
+    throw new Error("Firebase is not configured yet. Add your Firebase Web App settings near the top of the script.");
+  }
+  if (!window.firebase) throw new Error("Firebase SDK could not load. Check your internet connection and refresh.");
+  if (!firebaseApp) {
+    firebaseApp = firebase.initializeApp(firebaseConfig);
+    auth = firebase.auth();
+    database = firebase.database();
+  }
+  if (!auth.currentUser) await auth.signInAnonymously();
+  myUid = auth.currentUser.uid;
+  return myUid;
+}
+function randomRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = new Uint8Array(6);
+  if (window.crypto && window.crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let i=0;i<6;i++) bytes[i] = Math.floor(Math.random()*256);
+  return Array.from(bytes, byte => chars[byte % chars.length]).join("");
+}
+async function createOnlineRoom() {
+  const button = $("createRoom");
+  button.disabled = true; button.textContent = "Creating…";
+  setOnlineMessage("Connecting to Firebase…");
+  try {
+    await getAudio();
+    await ensureFirebase();
+    let created = false;
+    let code = "";
+    let ref = null;
+    for (let attempt=0; attempt<6 && !created; attempt++) {
+      code = randomRoomCode();
+      ref = database.ref("ticTacToeRooms/" + code);
+      const initialRoom = {
+        players: { X:myUid },
+        playerNames: { X:makeDisplayName("X") },
+        board: Array(9).fill(null),
+        turn: "X", status: "waiting", winner: null, winningLine: null,
+        round: 1, rematch: { X:false, O:false }, chat: {},
+        createdAt: Date.now()
+      };
+      const result = await ref.transaction(current => current === null ? initialRoom : undefined);
+      if (result.committed) created = true;
+    }
+    if (!created) throw new Error("Could not find a free room code. Please try again.");
+    roomCode = code; myRole = "X"; roomRef = ref;
+    attachRoomListener();
+    $("roomCodeDisplay").textContent = roomCode;
+    $("roomStrip").style.display = "flex";
+    $("onlineExtra").style.display = "block";
+    $("waitingNote").style.display = "block";
+    $("gameTitle").textContent = "Online Match";
+    $("modePill").textContent = "PRIVATE ROOM";
+    $("againBtn").classList.add("hidden");
+    $("rematchBtn").classList.add("hidden");
+    $("resultBox").classList.remove("show");
+    showScreen("gameScreen");
+    setOnlineMessage("");
+  } catch (error) {
+    setOnlineMessage(friendlyFirebaseError(error), true);
+  } finally {
+    button.disabled = false; button.textContent = "＋ Create a Game";
+  }
+}
+async function joinOnlineRoom() {
+  const button = $("joinRoom");
+  const code = $("roomCodeInput").value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) {
+    setOnlineMessage("Enter the six-character room code.", true); return;
+  }
+  button.disabled = true; button.textContent = "Joining…";
+  setOnlineMessage("Connecting to your friend's room…");
+  try {
+    await getAudio();
+    await ensureFirebase();
+    const ref = database.ref("ticTacToeRooms/" + code);
+    const result = await ref.transaction(room => {
+      if (!room || !room.players || !room.players.X) return;
+      if (room.players.X === myUid) return;
+      if (room.players.O && room.players.O !== myUid) return;
+      if (room.status !== "waiting" && room.players.O !== myUid) return;
+      room.players.O = myUid;
+      room.playerNames = room.playerNames || {};
+      room.playerNames.O = makeDisplayName("O");
+      room.board = Array.isArray(room.board) ? room.board : Array(9).fill(null);
+      room.turn = room.turn || "X";
+      room.status = "playing";
+      room.rematch = room.rematch || {X:false,O:false};
+      room.chat = room.chat || {};
+      return room;
+    });
+    if (!result.committed || !result.snapshot.exists()) {
+      throw new Error("That room code is unavailable, already full, or belongs to this same account.");
+    }
+    const joinedRoom = result.snapshot.val();
+    if (!joinedRoom.players || joinedRoom.players.O !== myUid) {
+      throw new Error("Could not join that room. Check the code and try again.");
+    }
+    roomCode = code; myRole = "O"; roomRef = ref;
+    attachRoomListener();
+    $("roomCodeDisplay").textContent = roomCode;
+    $("roomStrip").style.display = "flex";
+    $("onlineExtra").style.display = "block";
+    $("waitingNote").style.display = "none";
+    $("gameTitle").textContent = "Online Match";
+    $("modePill").textContent = "PRIVATE ROOM";
+    $("againBtn").classList.add("hidden");
+    $("rematchBtn").classList.add("hidden");
+    showScreen("gameScreen");
+    setOnlineMessage("");
+  } catch (error) {
+    setOnlineMessage(friendlyFirebaseError(error), true);
+  } finally {
+    button.disabled = false; button.textContent = "Join Room";
+  }
+}
+function friendlyFirebaseError(error) {
+  const message = error && error.message ? error.message : String(error || "Unknown error");
+  if (/permission_denied|permission denied/i.test(message)) return "Firebase blocked this action. Check your Realtime Database rules and Anonymous sign-in setup.";
+  if (/network/i.test(message)) return "Network connection problem. Check your internet and try again.";
+  return message;
+}
+function attachRoomListener() {
+  leaveOnlineListener();
+  previousRoomData = null;
+  roomListener = snapshot => {
+    if (!snapshot.exists()) {
+      showGlobalMessage("This room no longer exists.");
+      return;
+    }
+    const fresh = snapshot.val();
+    const previous = previousRoomData;
+    roomData = fresh;
+    const names = fresh.playerNames || {};
+    $("gameTitle").textContent = (names.X || "Player X") + "  vs  " + (names.O || "Waiting…");
+    $("waitingNote").style.display = fresh.status === "waiting" ? "block" : "none";
+    $("roomCodeDisplay").textContent = roomCode;
+
+    if (previous) {
+      const beforeBoard = Array.isArray(previous.board) ? previous.board : [];
+      const afterBoard = Array.isArray(fresh.board) ? fresh.board : [];
+      for (let i=0;i<9;i++) {
+        if (beforeBoard[i] !== afterBoard[i] && afterBoard[i]) playMoveSound(afterBoard[i]);
+      }
+      if ((previous.status !== "playing" && fresh.status === "playing") ||
+          (Number(fresh.round || 1) > Number(previous.round || 1) && fresh.status === "playing")) {
+        startMusic();
+      }
+      if (previous.status !== "finished" && fresh.status === "finished") {
+        stopMusic();
+        if (fresh.winner === "draw") playDrawSound();
+        else if (fresh.winner === myRole) playWinSound();
+        else playLoseSound();
+      }
+    } else if (fresh.status === "playing") {
+      // This is the first live snapshot for the player who joined the room.
+      startMusic();
+    }
+    previousRoomData = JSON.parse(JSON.stringify(fresh));
+    renderOnlineGame();
+  };
+  roomRef.on("value", roomListener, error => showGlobalMessage(friendlyFirebaseError(error)));
+}
+function leaveOnlineListener() {
+  if (roomRef && roomListener) roomRef.off("value", roomListener);
+  roomListener = null;
+  roomRef = null;
+  roomData = null;
+  previousRoomData = null;
+}
+function leaveGame() {
+  stopMusic();
+  if (gameMode === "online") leaveOnlineListener();
+  myRole = null; roomCode = ""; aiBusy = false;
+  showScreen("homeScreen");
+}
+
+/* ------------------------------------------------------------------
+   6) LIVE ONLINE MOVES, REMATCH AND CHAT
+------------------------------------------------------------------- */
+async function updateRoom(mutator) {
+  if (!roomRef || !myUid || !myRole) throw new Error("You are not connected to a room.");
+  const result = await roomRef.transaction(current => {
+    if (!current || !current.players || current.players[myRole] !== myUid) return;
+    const updated = mutator(current);
+    return updated === undefined ? undefined : updated;
+  });
+  return result;
+}
+async function makeOnlineMove(index) {
+  if (!roomData || roomData.status !== "playing" || roomData.turn !== myRole || roomData.board[index] !== null) return;
+  try {
+    await updateRoom(room => {
+      if (room.status !== "playing" || room.turn !== myRole) return;
+      room.board = Array.isArray(room.board) ? room.board : Array(9).fill(null);
+      if (room.board[index] !== null) return;
+      room.board[index] = myRole;
+      const line = findWinningLine(room.board);
+      if (line) {
+        room.status = "finished"; room.winner = myRole; room.winningLine = line;
+      } else if (emptyCells(room.board).length === 0) {
+        room.status = "finished"; room.winner = "draw"; room.winningLine = null;
+      } else {
+        room.turn = myRole === "X" ? "O" : "X";
+      }
+      return room;
+    });
+  } catch (error) {
+    showGlobalMessage(friendlyFirebaseError(error));
+  }
+}
+function renderOnlineGame() {
+  if (!roomData) return;
+  const board = Array.isArray(roomData.board) ? roomData.board : Array(9).fill(null);
+  renderBoard(board, roomData.winningLine || null, board.lastMove ?? -1);
+  const opponentRole = myRole === "X" ? "O" : "X";
+  const opponentName = (roomData.playerNames || {})[opponentRole] || "your friend";
+  if (roomData.status === "waiting") {
+    $("statusBox").innerHTML = "Waiting for your friend…<span class='substatus'>Share your room code to invite them.</span>";
+  } else if (roomData.status === "finished") {
+    $("statusBox").textContent = roomData.winner === "draw" ? "Round complete · Draw" :
+      (roomData.winner === myRole ? "Round complete · You won" : "Round complete · You lost");
+  } else {
+    const whoseTurn = roomData.turn === myRole ? "Your turn" : opponentName + "'s turn";
+    $("statusBox").textContent = whoseTurn + " · " + roomData.turn;
+  }
+  const finished = roomData.status === "finished";
+  $("resultBox").classList.toggle("show", finished);
+  if (finished) {
+    $("resultTitle").textContent = roomData.winner === "draw" ? "It's a draw!" : (roomData.winner === myRole ? "You won!" : "You lost.");
+    $("resultNote").textContent = roomData.winner === "draw" ? "A balanced round. Rematch?" :
+      (roomData.winner === myRole ? "Three in a row. Nicely played!" : "Your friend took this round. You can ask for a rematch.");
+    $("rematchBtn").classList.remove("hidden");
+    const accepted = Boolean(roomData.rematch && roomData.rematch[myRole]);
+    $("rematchBtn").disabled = accepted;
+    $("rematchBtn").textContent = accepted ? "Rematch Accepted ✓" : "Accept Rematch";
+    const otherAccepted = Boolean(roomData.rematch && roomData.rematch[opponentRole]);
+    $("rematchNote").textContent = accepted
+      ? (otherAccepted ? "Both players accepted. Starting the next round…" : "You accepted. Waiting for your friend to accept too.")
+      : (otherAccepted ? "Your friend wants a rematch. Accept to start the next round." : "A new round starts only after both players accept.");
+  } else {
+    $("rematchBtn").classList.add("hidden");
+    $("rematchNote").textContent = "";
+  }
+  if (roomData.status === "waiting") {
+    $("resultBox").classList.remove("show");
+    $("rematchBtn").classList.add("hidden");
+  }
+  renderChat(roomData.chat || {});
+}
+async function acceptRematch() {
+  const button = $("rematchBtn");
+  button.disabled = true;
+  try {
+    await updateRoom(room => {
+      if (room.status !== "finished") return;
+      room.rematch = room.rematch || {X:false,O:false};
+      room.rematch[myRole] = true;
+      if (room.rematch.X && room.rematch.O) {
+        room.board = Array(9).fill(null);
+        room.turn = "X";
+        room.status = "playing";
+        room.winner = null;
+        room.winningLine = null;
+        room.rematch = {X:false,O:false};
+        room.round = Number(room.round || 1) + 1;
+      }
+      return room;
+    });
+  } catch (error) {
+    showGlobalMessage(friendlyFirebaseError(error));
+  } finally {
+    button.disabled = false;
+  }
+}
+function renderChat(chatObject) {
+  const box = $("chatMessages");
+  const entries = Object.entries(chatObject || {}).map(([key,value]) => ({key,...value}))
+    .filter(item => item && typeof item.text === "string")
+    .sort((a,b) => Number(a.at || 0) - Number(b.at || 0))
+    .slice(-60);
+  box.replaceChildren();
+  if (!entries.length) {
+    const empty = document.createElement("div");
+    empty.style.cssText = "color:#91a7c8;font-size:12px;text-align:center;padding:26px 8px;";
+    empty.textContent = "No messages yet. Say hello!";
+    box.appendChild(empty);
+  } else {
+    for (const item of entries) {
+      const message = document.createElement("div");
+      message.className = "chat-message" + (item.uid === myUid ? " mine" : "");
+      const meta = document.createElement("div"); meta.className = "chat-meta";
+      const sender = document.createElement("span");
+      sender.textContent = item.name || (item.role === "X" ? "Player X" : "Player O");
+      const time = document.createElement("span");
+      if (item.at) time.textContent = " · " + new Date(item.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+      meta.append(sender,time);
+      const text = document.createElement("div"); text.className = "chat-text"; text.textContent = item.text;
+      message.append(meta,text); box.appendChild(message);
+    }
+  }
+  box.scrollTop = box.scrollHeight;
+}
+async function sendChatMessage(event) {
+  event.preventDefault();
+  const input = $("chatInput");
+  const message = input.value.trim();
+  if (!message || !roomRef || !roomData) return;
+  input.value = "";
+  const key = database.ref("ticTacToeRooms/" + roomCode + "/chat").push().key;
+  try {
+    await updateRoom(room => {
+      room.chat = room.chat || {};
+      room.chat[key] = {
+        uid:myUid, role:myRole,
+        name:(room.playerNames || {})[myRole] || ("Player " + myRole),
+        text:message.slice(0,240), at:Date.now()
+      };
+      const all = Object.entries(room.chat).sort((a,b) => Number(a[1].at || 0) - Number(b[1].at || 0));
+      if (all.length > 60) for (const [oldKey] of all.slice(0,all.length-60)) delete room.chat[oldKey];
+      return room;
+    });
+  } catch (error) {
+    input.value = message;
+    showGlobalMessage(friendlyFirebaseError(error));
+  }
+}
+
+/* ------------------------------------------------------------------
+   7) INVITE LINKS
+------------------------------------------------------------------- */
+function inviteUrl() {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("room", roomCode);
+  return url.toString();
+}
+async function copyText(value) {
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    showGlobalMessage("Copied to clipboard ✓");
+  } catch {
+    const field = document.createElement("textarea");
+    field.value = value; document.body.appendChild(field); field.select();
+    const ok = document.execCommand("copy"); field.remove();
+    showGlobalMessage(ok ? "Copied to clipboard ✓" : "Copy was blocked by this browser.");
+  }
+}
+async function shareInvite() {
+  const url = inviteUrl();
+  const text = "Join my Tic Tac Toe game! Enter room code " + roomCode + " or open this link: " + url;
+  if (navigator.share) {
+    try { await navigator.share({title:"Tic Tac Toe Arena",text,url}); return; }
+    catch (error) { if (error.name === "AbortError") return; }
+  }
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
+}
+
+/* ------------------------------------------------------------------
+   8) OPEN INVITE LINKS
+------------------------------------------------------------------- */
+window.addEventListener("DOMContentLoaded", () => {
+  const invitedCode = new URLSearchParams(window.location.search).get("room");
+  if (invitedCode && /^[A-Z0-9]{6}$/i.test(invitedCode)) {
+    $("roomCodeInput").value = invitedCode.toUpperCase();
+    showScreen("onlineSetupScreen");
+    setOnlineMessage("Your friend invited you. Press Join Room to enter the match.");
+  }
+});
+</script>
+</body>
+</html>
+'''
+
+path = Path("/mnt/data/tic_tac_toe_arena.html")
+path.write_text(html, encoding="utf-8")
+print(f"Created: {path} ({path.stat().st_size:,} bytes)")
