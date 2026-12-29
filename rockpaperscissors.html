@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<title>Rock Paper Scissors</title>
+<style>
+  :root { --ink:#1c1637; --me:#12b5a6; --op:#ff7a59; --sun:#ffd23f; --meb:#0b7067; --opb:#9e4c37; --paper:#fffaf0; --good:#0c8a5b; --bad:#c62f3d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { color: var(--ink); font-family: ui-rounded, "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--me); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button, input { font: inherit; color: inherit; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; }
+  /* the two coloured sides */
+  #bg { position: fixed; inset: 0; background: linear-gradient(var(--tilt, 100deg), var(--meb) 0 49.6%, #fff 49.6% 50.4%, var(--opb) 50.4%); transition: filter .3s; }
+  #bg::before { content: ""; position: absolute; inset: -60%; background: repeating-conic-gradient(rgba(255,255,255,.13) 0 9deg, transparent 9deg 18deg); animation: spin 90s linear infinite; }
+  #bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, transparent 35%, rgba(28,22,55,.34)); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #flat { position: fixed; inset: 0 0 26% 0; display: flex; align-items: center; justify-content: space-evenly; font-size: min(26vw, 150px); }
+  #flat span:last-child { transform: scaleX(-1); }
+  /* round buttons in the corners */
+  .rb { position: fixed; z-index: 60; top: max(10px, env(safe-area-inset-top)); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; color: #fff; background: rgba(28,22,55,.82); border: 2px solid rgba(255,255,255,.55); text-decoration: none; cursor: pointer; }
+  .rb svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .rb:active { transform: scale(.94); }
+  .home-btn { left: max(10px, env(safe-area-inset-left)); } #sndBtn { right: max(10px, env(safe-area-inset-right)); }
+  #sndBtn.off .on, #sndBtn:not(.off) .no { display: none; }
+  /* menus */
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 62px 16px max(20px, env(safe-area-inset-bottom)); }
+  .screen > * { flex: none; } .screen::before, .screen::after { content: ""; margin: auto; }
+  h1 { margin: 0 0 14px; text-align: center; font-size: clamp(32px, 9.5vw, 58px); line-height: .98; font-weight: 900; letter-spacing: -.5px; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 2px 4px 0 var(--ink), -2px 4px 0 var(--ink); }
+  h1 b { color: var(--sun); font-weight: 900; }
+  .card { width: min(100%, 400px); padding: 18px; background: var(--paper); border: 4px solid var(--ink); border-radius: 26px; box-shadow: 0 7px 0 var(--ink); }
+  .card h2 { margin: 0 0 12px; font-size: 22px; text-align: center; }
+  .lab { display: block; margin: 12px 0 6px; font-size: 14px; font-weight: 800; }
+  .lab:first-child { margin-top: 0; }
+  input[type=text] { width: 100%; min-height: 46px; padding: 8px 14px; font-size: 17px; font-weight: 700; border: 3px solid var(--ink); border-radius: 14px; background: #fff; user-select: text; -webkit-user-select: text; }
+  .btn { display: block; width: 100%; min-height: 54px; margin-top: 12px; padding: 10px 14px; font-size: 18px; font-weight: 900; color: #fff; background: #0b6fd1; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink); cursor: pointer; }
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .btn.warm { background: #cf3a1c; } .btn.plain { background: #fff; color: var(--ink); } .btn:disabled { opacity: .6; cursor: default; }
+  .btn small { display: block; font-size: 13px; font-weight: 700; }
+  .seg { display: flex; gap: 8px; } .seg button { flex: 1; min-height: 46px; padding: 6px 4px; font-weight: 800; background: #fff; border: 3px solid var(--ink); border-radius: 14px; cursor: pointer; }
+  .seg button.on { background: var(--sun); box-shadow: inset 0 -4px 0 rgba(28,22,55,.2); }
+  .lvl { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 10px; padding: 8px 12px; text-align: left; background: #fff; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); cursor: pointer; }
+  .lvl:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .lvl img, .lvl i { width: 62px; height: 62px; flex: none; border-radius: 14px; background: var(--c); object-fit: contain; font: 34px/62px system-ui; text-align: center; }
+  .lvl b { display: block; font-size: 19px; } .lvl span { font-size: 14px; }
+  .sw { display: flex; gap: 8px; justify-content: space-between; } .sw button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 3px solid var(--ink); background: var(--c); cursor: pointer; }
+  .sw button.on { box-shadow: 0 0 0 3px var(--paper), 0 0 0 7px var(--ink); transform: scale(.86); }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
+  .code { font-size: clamp(32px, 11vw, 42px); font-weight: 900; letter-spacing: 8px; text-indent: 8px; text-align: center; user-select: all; -webkit-user-select: all; }
+  .link { margin: 0; font-size: 13px; text-align: center; word-break: break-all; user-select: all; -webkit-user-select: all; }
+  .msg { min-height: 20px; margin: 10px 0 0; font-size: 15px; font-weight: 700; text-align: center; }
+  /* the match */
+  #game { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+  #game button { pointer-events: auto; }
+  #hud { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; width: calc(100% - 112px); max-width: 640px; min-height: 48px; }
+  .who { min-width: 0; padding: 4px 10px 6px; background: var(--paper); border: 3px solid var(--ink); border-radius: 14px; }
+  .who.r { text-align: right; } .who.r .pips { justify-content: flex-end; }
+  .who .nm { overflow: hidden; font-size: 14px; font-weight: 800; white-space: nowrap; text-overflow: ellipsis; }
+  .pips { display: flex; gap: 4px; margin-top: 2px; } .pips i { width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; } .pips i.on { background: var(--c); }
+  #vs { padding: 5px 8px; font-size: 15px; font-weight: 900; color: #fff; background: var(--ink); border-radius: 10px; }
+  #stage { flex: 1; width: 100%; min-height: 0; }
+  #say { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 74px; text-align: center; }
+  #big { font-size: clamp(30px, 9vw, 52px); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 2px 4px 0 var(--ink), -2px 4px 0 var(--ink); }
+  #big.pop { animation: pop .32s cubic-bezier(.2,1.8,.4,1); } @keyframes pop { from { transform: scale(.4); } }
+  #sub { margin: 7px 0 0; padding: 3px 12px; min-height: 25px; font-size: 15px; font-weight: 800; color: #fff; background: var(--ink); border-radius: 999px; } #sub:empty { visibility: hidden; }
+  #clock { width: min(94%, 460px); height: 10px; margin: 9px 0 0; border: 2px solid var(--ink); border-radius: 6px; background: #fff; overflow: hidden; } #clock i { display: block; height: 100%; background: var(--sun); transform-origin: left; }
+  #clock.idle { visibility: hidden; }
+  #picks { display: flex; gap: 10px; justify-content: center; width: 100%; max-width: 460px; margin-top: 9px; }
+  .pk { position: relative; flex: 1; max-width: 146px; padding: 4px 4px 7px; font-size: 15px; font-weight: 900; background: var(--paper); border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); cursor: pointer; transition: transform .12s, opacity .2s; }
+  .pk img, .pk i { display: block; width: 100%; height: clamp(64px, 13dvh, 104px); object-fit: contain; font: 46px/1.6 system-ui; pointer-events: none; }
+  @media (hover: hover) { .pk:not(:disabled):hover { transform: translateY(-5px); } }
+  .pk:not(:disabled):active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+  .pk:disabled { cursor: default; opacity: .55; } .pk.mine { opacity: 1; background: var(--sun); transform: translateY(-5px); }
+  #end { width: min(100%, 460px); margin-top: 9px; } #end .btn { margin-top: 0; }
+  #foot { display: flex; gap: 12px; align-items: center; justify-content: center; min-height: 34px; margin-top: 8px; font-size: 13px; font-weight: 800; color: #fff; }
+  #foot span { padding: 3px 10px; background: rgba(28,22,55,.75); border-radius: 999px; } #foot span:empty { display: none; }
+  #leave { min-height: 34px; padding: 4px 14px; color: #fff; background: rgba(28,22,55,.75); border: 0; border-radius: 999px; cursor: pointer; }
+  @media (max-height: 560px) { #say { min-height: 52px; } #big { font-size: 28px; } #sub { margin-top: 4px; } #foot { margin-top: 4px; } .screen { padding-top: 14px; } h1 { font-size: 30px; margin-bottom: 8px; } h1 br { display: none; } }
+  @media (max-height: 440px) { .pk img, .pk i { height: 48px; font-size: 30px; } .pk { padding: 1px 4px 3px; font-size: 13px; } #clock { margin-top: 5px; } #picks, #end { margin-top: 5px; } #hud { min-height: 44px; } #foot { position: fixed; right: 10px; bottom: 6px; } }
+  @media (prefers-reduced-motion: reduce) { #bg::before, #big.pop { animation: none; } }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="cv" aria-hidden="true"></canvas>
+<div id="flat" aria-hidden="true" hidden><span>✊</span><span>✊</span></div>
+<a class="rb home-btn" href="https://funfullplay.com/" target="_top" aria-label="Back to the home page" title="Back to the home page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
+<button class="rb" id="sndBtn" type="button" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="no" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+
+<div class="screen" id="menu">
+  <h1>Rock <b>Paper</b><br> Scissors</h1>
+  <div class="card">
+    <label class="lab" for="nameIn">Your name</label>
+    <input type="text" id="nameIn" maxlength="14" autocomplete="off">
+    <span class="lab" id="swLab">Your glove</span>
+    <div class="sw" id="swatches" role="group" aria-labelledby="swLab"></div>
+    <button class="btn" id="mBot" type="button">Play with a bot</button>
+    <button class="btn warm" id="mOnline" type="button">Play with an online friend</button>
+  </div>
+</div>
+
+<div class="screen" id="bots" hidden>
+  <div class="card">
+    <h2>Pick your bot</h2>
+    <span class="lab">Points to win</span>
+    <div class="seg" data-target><button type="button" data-v="3" class="on">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button></div>
+    <div id="lvls"></div>
+    <button class="btn plain" data-home type="button">Back</button>
+  </div>
+</div>
+
+<div class="screen" id="online" hidden>
+  <div class="card">
+    <h2>Play with an online friend</h2>
+    <span class="lab">Points to win</span>
+    <div class="seg" data-target><button type="button" data-v="3" class="on">3</button><button type="button" data-v="5">5</button><button type="button" data-v="7">7</button></div>
+    <button class="btn warm" id="createBtn" type="button">Create a game</button>
+    <label class="lab" for="codeIn" style="margin-top:18px">Or type your friend's code</label>
+    <div class="row"><input type="text" id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="joinBtn" type="button" style="margin:0;flex:0 0 100px;min-height:46px">Join</button></div>
+    <p class="msg" id="onMsg" role="status"></p>
+    <button class="btn plain" data-home type="button">Back</button>
+  </div>
+</div>
+
+<div class="screen" id="wait" hidden>
+  <div class="card">
+    <h2 id="waitTitle">Waiting for your friend</h2>
+    <div id="codeBlock">
+      <div class="code" id="codeShow">-----</div>
+      <p class="link" id="linkShow"></p>
+      <div class="row"><button class="btn plain" id="copyBtn" type="button">Copy link</button><button class="btn" id="shareBtn" type="button">Share</button></div>
+    </div>
+    <p class="msg" id="waitMsg" role="status"></p>
+    <button class="btn plain" id="waitCancel" type="button">Cancel</button>
+  </div>
+</div>
+
+<div id="game" hidden>
+  <div id="hud">
+    <div class="who" style="--c:var(--me)"><div class="nm" id="nmMe"></div><div class="pips" id="pipMe"></div></div>
+    <div id="vs">0 : 0</div>
+    <div class="who r" style="--c:var(--op)"><div class="nm" id="nmOp"></div><div class="pips" id="pipOp"></div></div>
+  </div>
+  <div id="stage"></div>
+  <div id="say" role="status" aria-live="polite"><div id="big"></div><p id="sub"></p></div>
+  <div id="clock" class="idle"><i></i></div>
+  <div id="picks">
+    <button class="pk" type="button" data-c="0"><i>✊</i>Rock</button>
+    <button class="pk" type="button" data-c="1"><i>✋</i>Paper</button>
+    <button class="pk" type="button" data-c="2"><i>✌️</i>Scissors</button>
+  </div>
+  <div id="end" class="row" hidden><button class="btn" id="again" type="button">Rematch</button><button class="btn plain" id="endMenu" type="button">Menu</button></div>
+  <div id="foot"><span id="ping"></span><button id="leave" type="button">Menu</button></div>
+</div>
+<script>
+/* Shared helpers. 1) tell the FunFull Play website how a game ended, 2) the back arrow, 3) a "leave the game?" question. */
+window.fpReport = function (game, result, score) {
+  try { if (window.parent && window.parent !== window) window.parent.postMessage({ fp: 1, game: game, result: result, score: score || 0 }, "*"); } catch (e) {}
+};
+(function () {
+  const arrow = document.querySelector(".home-btn");
+  window.fpAsk = function (question, yes) {                 // browsers block their own pop-up inside a website frame, so we draw ours
+    if (document.getElementById("fpAsk")) return;
+    const back = document.createElement("div"); back.id = "fpAsk";
+    back.style.cssText = "position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,10,25,.75);font-family:system-ui,Arial,sans-serif";
+    const card = document.createElement("div"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    card.style.cssText = "max-width:340px;background:#1f3b5c;color:#fff;border-radius:18px;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6)";
+    const p = document.createElement("p"); p.textContent = question; p.style.cssText = "margin:0 0 16px;font-size:18px;line-height:1.4;color:#fff";
+    const row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px";
+    const button = (label, colour, action) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.style.cssText = "flex:1;min-height:46px;margin:0;padding:10px;border:0;border-radius:12px;color:#fff;cursor:pointer;font:700 16px system-ui,Arial,sans-serif;background:" + colour;
+      b.onclick = () => { back.remove(); if (action) action(); }; row.appendChild(b); return b; };
+    const stay = button("Stay", "#22a366"); button("Leave", "#dc2626", yes);
+    card.append(p, row); back.appendChild(card); document.body.appendChild(back); stay.focus();
+  };
+  window.fpGuardArrow = function (isPlaying, question, leave) {   // ask before the back arrow leaves an online game
+    let sure = false;
+    arrow.addEventListener("click", e => {
+      if (!sure && isPlaying()) { e.preventDefault(); fpAsk(question, () => { sure = true; arrow.click(); }); return; }
+      leave();
+    });
+  };
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE || document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>')</script>
+<script>
+"use strict";
+/* Rock Paper Scissors. 0 = rock, 1 = paper, 2 = scissors. Each one beats the one before it. */
+const RELAY_URL = "https://games-9138e-default-rtdb.asia-southeast1.firebasedatabase.app";
+const $ = id => document.getElementById(id);
+const NAMES = ["Rock", "Paper", "Scissors"];
+const VERBS = ["Rock smashes scissors!", "Paper wraps rock!", "Scissors cut paper!"];
+const beats = c => (c + 1) % 3;                                         // the move that wins against c
+const judge = (a, b) => (a === b ? 0 : beats(b) === a ? 1 : -1);        // 1: a wins, -1: b wins, 0: same
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const PICK_SECONDS = 20;
+const COLOURS = ["#12b5a6", "#2f7de1", "#e2509a", "#8a5cf0", "#e0a100", "#43a047"];
+const BOTS = {
+  easy:   { name: "Mossy",    skin: "moss",    colour: "#7cb342", text: "Easy. Sweet, but not very clever.",       lines: ["I like rocks!", "Hmm, which one…", "Was that good?"] },
+  medium: { name: "Tinker",   skin: "robot",   colour: "#ff8f3c", text: "Medium. Sometimes guesses your move.",      lines: ["Beep. Counting…", "Noted!", "Calculating."] },
+  hard:   { name: "Amethyst", skin: "crystal", colour: "#a65cf5", text: "Hard. Learns your habits. Don't repeat!", lines: ["I see a pattern.", "You do that a lot.", "Surprise me."] }
+};
+const store = { get(k) { try { return localStorage.getItem("rps-" + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem("rps-" + k, v); } catch (e) {} } };
+const rnd = n => Math.floor(Math.random() * n);
+const secure = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] % 3; } catch (e) { return rnd(3); } };
+const cleanName = s => String(s || "").replace(/[<>]/g, "").trim().slice(0, 14) || "Player";
+const cleanColour = c => (COLOURS.includes(c) ? c : COLOURS[2]);
+let myColour = cleanColour(store.get("colour") || COLOURS[0]), myName = cleanName(store.get("name")), target = 3;
+
+/* ---------------- sound ---------------- */
+let actx = null, out = null, soundOn = store.get("sound") !== "off";
+function audio() {
+  if (!soundOn) return null;
+  try {
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); out = actx.createDynamicsCompressor(); const g = actx.createGain(); g.gain.value = .55; out.connect(g); g.connect(actx.destination); }
+    if (actx.state === "suspended") actx.resume();
+    return actx;
+  } catch (e) { return null; }
+}
+function tone(f, d, type, vol, wait, to) {
+  const a = audio(); if (!a) return; const t = a.currentTime + (wait || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + d + .03);
+}
+function noise(d, freq, q, vol, wait, to) {
+  const a = audio(); if (!a) return; const t = a.currentTime + (wait || 0), n = Math.ceil(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; f.type = "bandpass"; f.Q.value = q; f.frequency.setValueAtTime(freq, t); if (to) f.frequency.exponentialRampToValueAtTime(to, t + d);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+  s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + d);
+}
+const sfx = {
+  tap() { tone(520, .09, "triangle", .14); }, pump(i) { tone(240 + i * 50, .12, "triangle", .22, 0, 190 + i * 50); noise(.1, 700, .8, .05); },
+  shoot() { noise(.22, 900, .7, .16, 0, 2600); tone(660, .16, "triangle", .16); },
+  rock() { tone(150, .28, "sine", .5, 0, 55); noise(.16, 380, .8, .22); }, paper() { noise(.34, 1500, .6, .2, 0, 500); }, scissors() { for (let i = 0; i < 3; i++) { noise(.05, 4200, 3, .16, i * .13); tone(1900, .05, "square", .025, i * .13 + .03); } },
+  draw() { tone(330, .14, "triangle", .16); tone(330, .16, "triangle", .14, .16); }, point() { [523, 784].forEach((f, i) => tone(f, .18, "triangle", .16, i * .1)); }, lost() { [330, 247].forEach((f, i) => tone(f, .2, "triangle", .14, i * .12)); },
+  win() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, .26, "triangle", .17, i * .11)); }, lose() { [392, 349, 311, 262].forEach((f, i) => tone(f, .28, "triangle", .14, i * .16)); }, join() { [660, 880].forEach((f, i) => tone(f, .14, "sine", .15, i * .1)); }
+};
+function soundLabel() { $("sndBtn").classList.toggle("off", !soundOn); $("sndBtn").setAttribute("aria-label", soundOn ? "Turn the sound off" : "Turn the sound on"); }
+$("sndBtn").onclick = () => { soundOn = !soundOn; store.set("sound", soundOn ? "on" : "off"); soundLabel(); sfx.tap(); };
+
+/* ---------------- the 3D hands ---------------- */
+const show3 = (function () {
+  const T = window.THREE, calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /* If a device cannot show 3D, simple hands do the same job. */
+  function flat() {
+    $("cv").hidden = true; $("flat").hidden = false; const s = $("flat").children, E = ["✊", "✋", "✌️"], set = (i, c) => { s[i].textContent = E[c]; };
+    return { ok: false, skins() {}, icon: () => "", demo() {}, ready() { set(0, 0); set(1, 0); }, reveal(a, b) { set(0, a); set(1, b); }, end() {}, pump() { for (const e of s) e.animate([{ translate: "0 0" }, { translate: "0 -40px" }, { translate: "0 0" }], 380); } };
+  }
+  if (!T) return flat();
+  let R; try { R = new T.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true }); } catch (e) { return flat(); }
+  R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.LinearToneMapping; R.toneMappingExposure = 1; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.setClearColor(0, 0);
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .5, 60), duel = new T.Group(); scene.add(duel);
+  // soft light from all around, made from a little coloured room
+  { const room = new T.Scene(), box = (c, p, s) => { const m = new T.Mesh(new T.BoxGeometry(...s), new T.MeshBasicMaterial({ color: c, side: T.BackSide })); m.position.set(...p); room.add(m); };
+    box(0x565e80, [0, 0, 0], [20, 20, 20]); const lamp = (c, p, s) => { const m = new T.Mesh(new T.BoxGeometry(...s), new T.MeshBasicMaterial({ color: c })); m.material.color.multiplyScalar(1.7); m.position.set(...p); room.add(m); };
+    lamp(0xfff4dd, [0, 9, 3], [9, .3, 6]); lamp(0xcfe6ff, [-9, 1, 4], [.3, 8, 5]); lamp(0xffd9c9, [9, 1, 4], [.3, 8, 5]);
+    const g = new T.PMREMGenerator(R); scene.environment = g.fromScene(room, .04).texture; g.dispose(); }
+  const sun = new T.DirectionalLight(0xfff1d6, 1.55); sun.position.set(-3, 6, 9); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 25 }); scene.add(sun);
+  const wall = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ opacity: .28 })); wall.position.z = -1.5; wall.receiveShadow = true; scene.add(wall);
+
+  /* a ball that can be soft and round, or more like a box */
+  function blob(a, b, c, e, n) { const g = new T.SphereGeometry(1, n || 40, n ? Math.max(5, n >> 1) : 28), p = g.attributes.position, f = v => Math.sign(v) * Math.pow(Math.abs(v), e); for (let i = 0; i < p.count; i++) p.setXYZ(i, f(p.getX(i)) * a, f(p.getY(i)) * b, f(p.getZ(i)) * c); g.computeVertexNormals(); return g; }
+  const FINGERS = [{ y: .37, x: .46, l: [.45, .31, .2], r: .178 }, { y: .125, x: .51, l: [.49, .35, .22], r: .184 }, { y: -.125, x: .48, l: [.45, .32, .2], r: .178 }, { y: -.36, x: .4, l: [.36, .25, .16], r: .16 }];
+  const THUMB = { p: [-.16, .34, .1], l: [.42, .32, .2], r: .2 };
+  /* For every pose: [spread, bend 1, bend 2, bend 3] for the four fingers, then the thumb [turn x, turn y, turn z, bend 2, bend 3]. */
+  const POSES = {
+    0: { f: [[0, 1.42, 1.72, 1.1], [0, 1.45, 1.74, 1.1], [0, 1.45, 1.74, 1.1], [0, 1.42, 1.72, 1.1]], t: [0, -.72, -.02, .62, .5] },
+    1: { f: [[.17, .03, .05, .04], [.05, 0, .03, .03], [-.08, .02, .04, .04], [-.24, .05, .06, .05]], t: [0, -.12, .98, -.1, -.12] },
+    2: { f: [[.27, .02, .03, .02], [-.16, .02, .03, .02], [.02, 1.45, 1.74, 1.1], [0, 1.45, 1.72, 1.1]], t: [0, -.72, -.22, .62, .5] },
+    3: { f: [[0, 1.42, 1.72, 1.1], [0, 1.45, 1.74, 1.1], [0, 1.45, 1.74, 1.1], [0, 1.42, 1.72, 1.1]], t: [0, -.05, 1.5, -.1, -.1] },   // thumb up
+    4: { f: [[.12, .5, .6, .5], [.04, .55, .65, .5], [-.05, .6, .65, .5], [-.12, .6, .6, .5]], t: [0, -.5, .5, .3, .3] }                  // tired
+  };
+  function skinOf(kind, colour) {
+    const c = new T.Color(colour).convertSRGBToLinear(), M = (o) => new T.MeshStandardMaterial(Object.assign({ roughness: .62, metalness: 0, envMapIntensity: .62 }, o)), mix = (h, k) => c.clone().lerp(new T.Color(h).convertSRGBToLinear(), k);
+    if (kind === "robot") return { kind, skin: M({ color: c, roughness: .34, metalness: .3 }), pad: M({ color: 0x2b2f3f, roughness: .5, metalness: .4 }), joint: M({ color: 0x6b7286, roughness: .3, metalness: .7 }), cuff: M({ color: 0x343a4d, roughness: .4, metalness: .5 }), arm: M({ color: 0x9aa3b5, roughness: .32, metalness: .65 }), band: M({ color: 0x7df9ff, emissive: 0x2bd6e8, emissiveIntensity: .7 }) };
+    if (kind === "crystal") return { kind, skin: M({ color: c, roughness: .16, metalness: .12, flatShading: true, emissive: c, emissiveIntensity: .16, envMapIntensity: 1.3 }), pad: M({ color: mix("#ffffff", .5), roughness: .15, flatShading: true }), cuff: M({ color: 0x3a1c5c, roughness: .35, metalness: .3 }), arm: M({ color: 0x4d2a78, roughness: .5 }), band: M({ color: 0xffc94a, roughness: .25, metalness: .75 }) };
+    if (kind === "moss") return { kind, skin: M({ color: c, roughness: .95 }), pad: M({ color: mix("#fff3b0", .6), roughness: .9 }), claw: M({ color: 0xfff1d0, roughness: .5 }), cuff: M({ color: mix("#1f4d10", .55), roughness: 1 }), arm: M({ color: mix("#2f6b1c", .4), roughness: 1 }), band: M({ color: 0xff8fb8, roughness: .8 }) };
+    return { kind: "glove", skin: M({ color: c }), pad: M({ color: mix("#ffffff", .42), roughness: .75 }), cuff: M({ color: 0xfffaf0, roughness: .8 }), arm: M({ color: mix("#1c1637", .5), roughness: .85 }), band: M({ color: 0xffd23f, roughness: .6 }) };
+  }
+  function makeHand(kind, colour) {
+    const S = skinOf(kind, colour), k = S.kind, low = k === "crystal", hand = new T.Group(), joints = [];
+    const add = (g, m, to, x, y, z) => { const o = new T.Mesh(g, m); o.position.set(x || 0, y || 0, z || 0); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
+    add(low ? blob(.58, .5, .2, .55, 10) : blob(.6, .5, .235, k === "robot" ? .28 : .5), S.skin, hand);
+    add(blob(.27, .2, .13, .85, low ? 8 : 0), S.skin, hand, -.2, .24, .13).rotation.z = .5;                                             // the soft part under the thumb
+    if (k !== "crystal") add(blob(.3, .25, .05, .7), S.pad, hand, .08, -.08, .205);
+    const bone = (len, r0, r1, to) => { if (k === "robot") { add(blob(len * .46, r1 * .98, r1 * .98, .35), S.skin, to, len / 2); add(new T.CylinderGeometry(r0 * .8, r0 * .8, r0 * 1.9, 20), S.joint, to); return; }
+      const g = new T.CylinderGeometry(r1, r0, len, low ? 6 : 22, 1); g.rotateZ(-Math.PI / 2); g.translate(len / 2, 0, 0); add(g, S.skin, to); add(low ? new T.IcosahedronGeometry(r0 * 1.06, 1) : new T.SphereGeometry(r0, 22, 16), S.skin, to); };
+    const chain = (p, l, r) => { let to = hand; const J = []; l.forEach((len, i) => { const j = new T.Group(); j.rotation.order = "ZYX"; i ? j.position.set(l[i - 1], 0, 0) : j.position.set(...p); to.add(j); bone(len, r * (1 - i * .05), r * (1 - (i + 1) * .05), j); J.push(j); to = j; });
+      const r3 = r * .85, end = l[2]; if (k === "robot") add(blob(r3 * .8, r3 * .9, r3 * .9, .5), S.pad, to, end); else add(low ? new T.ConeGeometry(r3, r3 * 1.9, 6).rotateZ(-Math.PI / 2) : new T.SphereGeometry(r3, 22, 16), S.skin, to, end + (low ? r3 * .7 : 0));
+      if (k === "moss") add(new T.ConeGeometry(r3 * .5, r3 * 1.5, 12).rotateZ(-Math.PI / 2), S.claw, to, end + r3 * 1.05); joints.push(J); };
+    FINGERS.forEach(f => chain([f.x, f.y, 0], f.l, f.r)); chain(THUMB.p, THUMB.l, THUMB.r);
+    // wrist, cuff and sleeve
+    const tube = (r0, r1, len, x, m, n) => { const g = new T.CylinderGeometry(r1, r0, len, n || 40); g.rotateZ(-Math.PI / 2); return add(g, m, hand, x); };
+    tube(.34, .36, .5, -.62, S.skin, low ? 8 : 0);
+    if (k === "robot") { tube(.44, .44, .2, -.86, S.cuff); tube(.46, .46, .07, -.86, S.band); for (let i = 0; i < 4; i++) tube(.36, .36, .12, -1.06 - i * .2, i % 2 ? S.cuff : S.arm); tube(.46, .4, 4, -3.8, S.arm); }
+    else { add(new T.TorusGeometry(.4, .13, 18, 44).rotateY(Math.PI / 2), S.cuff, hand, -.86); add(new T.TorusGeometry(.43, .12, 18, 44).rotateY(Math.PI / 2), S.cuff, hand, -1.03); tube(.56, .43, 4.2, -3.2, S.arm); [-1.5, -1.8].forEach(x => { tube(.495 + (-1.5 - x) * .03, .49 + (-1.5 - x) * .03, .1, x, S.band); }); }
+    // the arm turns at the elbow
+    const elbow = new T.Group(); elbow.position.x = -4.4; hand.position.x = 4.4; elbow.add(hand); const root = new T.Group(); root.add(elbow);
+    const cur = JSON.parse(JSON.stringify(POSES[0]));
+    return { root, elbow, hand, pose: 0, snip: 0, squeeze: 0,
+      bend(k2) { const P = POSES[this.pose], step = (a, b) => a + (b - a) * k2;
+        for (let i = 0; i < 4; i++) { const w = P.f[i].slice(); if (this.pose === 2 && i < 2) w[0] += (i ? 1 : -1) * this.snip * .2; if (this.squeeze) { w[1] += this.squeeze * 1.05; w[2] += this.squeeze * .95; w[3] += this.squeeze * .5; }
+          for (let q = 0; q < 4; q++) cur.f[i][q] = step(cur.f[i][q], w[q]); const [s, a, b, c] = cur.f[i], J = joints[i]; J[0].rotation.set(0, -a, s); J[1].rotation.y = -b; J[2].rotation.y = -c; }
+        for (let q = 0; q < 5; q++) cur.t[q] = step(cur.t[q], P.t[q]); const t = cur.t, J = joints[4]; J[0].rotation.set(t[0], t[1], t[2]); J[1].rotation.z = -t[3]; J[2].rotation.z = -t[4]; },
+      free() { root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); Object.values(S).forEach(m => m.dispose && m.dispose()); } };
+  }
+
+  /* small pictures of the hands for the buttons */
+  const mini = new T.Scene(); mini.environment = scene.environment; { const l = new T.DirectionalLight(0xfff1d6, 1.4); l.position.set(-2, 4, 6); mini.add(l); }
+  const miniCam = new T.PerspectiveCamera(24, 1, .5, 40);
+  function icon(kind, colour, pose, turn) {
+    const h = makeHand(kind, colour); h.pose = pose; h.bend(1); h.root.rotation.z = turn === undefined ? Math.PI / 2 - .12 : turn; mini.add(h.root);
+    const x = pose === 0 ? 0 : .32, a = h.root.rotation.z; h.root.position.set(-Math.cos(a) * x, -Math.sin(a) * x, 0); miniCam.position.set(0, 0, pose === 0 ? 5.4 : 6.6); miniCam.lookAt(0, 0, 0);
+    R.setPixelRatio(1); R.setSize(256, 256, false); cam.clearViewOffset(); R.render(mini, miniCam); const url = $("cv").toDataURL("image/png"); mini.remove(h.root); h.free(); seenSize = ""; return url;
+  }
+
+  /* bits that fly around, and a comic star behind a hit */
+  const bits = Array.from({ length: 70 }, () => { const m = new T.Mesh(new T.BoxGeometry(.16, .16, .03), new T.MeshStandardMaterial({ roughness: .7 })); m.visible = false; duel.add(m); return { m, v: new T.Vector3(), w: new T.Vector3(), life: 0 }; });
+  function burst(x, colours, n, power) { let k = 0; for (const b of bits) { if (b.life > 0) continue; if (k++ >= n) break; b.life = .9 + Math.random() * .7; b.m.visible = true; b.m.position.set(x, (Math.random() - .5) * .7, .5); const a = Math.random() * 6.283, s = power * (.4 + Math.random()); b.v.set(Math.cos(a) * s, Math.sin(a) * s, 1 + Math.random() * 3); b.w.set(Math.random() * 9, Math.random() * 9, Math.random() * 9); b.m.material.color.set(colours[k % colours.length]).convertSRGBToLinear(); b.m.scale.setScalar(.6 + Math.random() * 1.1); } }
+  const starShape = (r1, r2) => { const s = new T.Shape(); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = i % 2 ? r2 : r1 * (i % 4 ? .84 : 1); s[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); } return new T.ShapeGeometry(s); };
+  const star = new T.Group(); star.add(new T.Mesh(starShape(2.25, 1.42), new T.MeshBasicMaterial({ color: 0x1c1637, toneMapped: false }))); { const m = new T.Mesh(starShape(2.05, 1.3), new T.MeshBasicMaterial({ color: new T.Color(0xffd23f).convertSRGBToLinear(), toneMapped: false })); m.position.z = .02; star.add(m); const w = new T.Mesh(starShape(1.35, .85), new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })); w.position.z = .04; star.add(w); }
+  star.position.z = -1.1; star.visible = false; scene.add(star);
+
+  let A = null, B = null, mode = "demo", t0 = 0, res = null, shake = 0, starT = 9, pumpT = 9, hit = false, seenSize = "", demoAt = 0, last = performance.now(), look = 0;
+  const now = () => performance.now() / 1000;
+  function skins(a, b) { [A, B].forEach(h => { if (h) { duel.remove(h.root); h.free(); } }); A = makeHand(...a); B = makeHand(...b); B.root.scale.x = -1; duel.add(A.root, B.root); A.bend(1); B.bend(1); }
+  function layout() {                                                    // hands fill the free space between the names and the text
+    const w = innerWidth, h = innerHeight, st = $("stage").getBoundingClientRect(), inGame = !$("game").hidden && st.height > 40, top = inGame ? st.top : 0, high = inGame ? st.height + 26 : h, key = [w, h, top, high].join();
+    if (key === seenSize) return; seenSize = key; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setSize(w, h, false);
+    const ratio = w / high; look = ratio > 1.25 ? 0 : ratio > .95 ? .5 : 1.02; duel.rotation.z = look; $("bg").style.setProperty("--tilt", (look ? 45 : 100) + "deg");
+    const halfW = look ? (look > .8 ? 2.15 : 2.9) : 3.35, halfH = look ? (look > .8 ? 2.75 : 2.2) : 1.35, tan = Math.tan(cam.fov / 2 * Math.PI / 180), d = Math.max(halfH / tan, halfW / tan / ratio), dist = d + .4;
+    cam.aspect = w / h; cam.position.set(0, 0, dist * h / high); cam.position.z = dist * (h / high); cam.setViewOffset(w, h, 0, h / 2 - (top + high / 2), w, h); cam.updateProjectionMatrix();
+    cam.userData.z = cam.position.z;
+  }
+  const ease = x => (x = Math.max(0, Math.min(1, x)), x * x * (3 - 2 * x)), back = x => { x = Math.max(0, Math.min(1, x)); const c = 1.9, y = x - 1; return 1 + (c + 1) * y * y * y + c * y * y; };
+  const REST = 2.15;
+  function place(h, x, y, z, turn, tip) { h.root.position.set(x, y, z); h.elbow.rotation.z = turn || 0; h.hand.rotation.x = tip || 0; }
+  function frame() {
+    requestAnimationFrame(frame); const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n; if (!A || document.hidden) return; layout();
+    const t = now(), s = t - t0; let ax = -REST, bx = REST, ay = Math.sin(t * 1.9) * .05, by = Math.sin(t * 1.9 + 2) * .05, at = 0, bt = 0, atip = 0, btip = 0, az = 0, bz = 0; A.snip = B.snip = A.squeeze = B.squeeze = 0;
+    if (mode === "demo" && t > demoAt) { demoAt = t + 1.9; A.pose = rnd(3); B.pose = rnd(3); }
+    if (mode === "ready") { A.pose = B.pose = 0; if (s < .4) { ax -= (1 - ease(s / .4)) * .5; bx += (1 - ease(s / .4)) * .5; } }
+    if (mode === "pump") { const p = (t - pumpT) / .38, up = p < 1 ? Math.sin(Math.min(1, p) * Math.PI) : 0; at = bt = up * .16; ay = by = 0; }
+    if (mode === "reveal" && res) {
+      const [a, b] = res, w = judge(a, b), go = back(s / .22); A.pose = a; B.pose = b; ax = -REST + go * .28; bx = REST - go * .28; ay = by = 0; at = bt = .12 * (1 - go);
+      const k = s - .62;                                                 // the clash
+      if (k > 0) {
+        if (!w) { const p = Math.sin(Math.min(1, k / .42) * Math.PI); ax += p * .3; bx -= p * .3; if (k > .2 && !hit) { hit = true; shake = .1; starT = t; sfx.draw(); burst(0, ["#ffffff", "#ffd23f"], 12, 3); } }
+        else {
+          const move = w > 0 ? a : b, X = w > 0 ? A : B, Y = w > 0 ? B : A, side = w > 0 ? 1 : -1; let xx, yx, zz = 0, yt = 0, xt = 0, ytip = 0;
+          if (move === 0) { const wind = ease(k / .2), strike = ease((k - .2) / .13), home = ease((k - .75) / .4); xx = -REST + .28 - wind * .45 + strike * 2.05 - home * .9; const f = Math.max(0, k - .31); yx = -REST + .28 - ease(f / .18) * 1.35; yt = ease(f / .2) * .13 + Math.sin(f * 34) * .06 * Math.exp(-f * 5); if (f > 0) Y.pose = 4; xt = wind * (1 - strike) * .14; if (k > .31 && !hit) { hit = true; shake = .3; starT = t; sfx.rock(); burst(side * .85, ["#ffffff", "#ffd23f", "#1c1637"], 26, 5); } }
+          else if (move === 1) { const m = ease(k / .38), g = ease((k - .3) / .3); xx = -REST + .28 + m * 1.72; yx = -REST + .28 + m * .5; zz = m * .62; X.squeeze = g * .85; Y.squeeze = 0; Y.root.scale.y = 1 - g * .08; xt = -Math.sin(m * 3.14) * .1; if (g > 0) yt = Math.sin(k * 22) * .025 * Math.exp(-Math.max(0, k - .5) * 3); if (k > .4 && !hit) { hit = true; shake = .1; starT = t; sfx.paper(); burst(side * .5, ["#ffffff", "#fff3c4"], 16, 3); } }
+          else { const m = ease(k / .3); xx = -REST + .28 + m * .95; X.snip = k < .85 ? .5 - .5 * Math.cos(k * 15) : 0; const f = Math.max(0, k - .35); yx = -REST + .28 - ease(f / .7) * .55; yt = ease(f / .5) * .1; ytip = Math.sin(f * 20) * .16 * Math.exp(-f * 3); if (f > .28) Y.pose = 4; if (k > .3 && !hit) { hit = true; shake = .12; starT = t; sfx.scissors(); burst(side * .6, ["#ffffff", w > 0 ? opColour() : myColour, "#fff3c4"], 30, 3.6); } }
+          if (w > 0) { az = zz; ax = xx; bx = -yx; at = xt; bt = yt; btip = ytip; } else { bz = zz; bx = -xx; ax = yx; bt = xt; at = yt; atip = ytip; }
+        }
+      }
+    } else { if (A) A.root.scale.y = 1; if (B) B.root.scale.y = 1; }
+    if (mode === "end") { const win = res > 0 ? A : B, los = res > 0 ? B : A; win.pose = 3; los.pose = 4; const j = Math.abs(Math.sin(s * 5)) * .22 * Math.max(0, 1 - s / 3); if (res > 0) { ay = j - (look ? 0 : .42); ax += .35 * ease(s / .4); bx += .3; bt = .12; by = -.1; } else { by = j - (look ? 0 : .42); bx -= .35 * ease(s / .4); ax -= .3; at = .12; ay = -.1; } }
+    place(A, ax, ay, az, at, atip); place(B, bx, by, bz, bt, btip); const k = 1 - Math.exp(-dt * (mode === "reveal" ? 26 : 12)); A.bend(k); B.bend(k);
+    for (const b of bits) if (b.life > 0) { b.life -= dt; b.v.y -= 7 * dt * Math.cos(look); b.v.x -= 7 * dt * Math.sin(look); b.v.multiplyScalar(1 - dt * 1.6); b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += b.w.x * dt; b.m.rotation.y += b.w.y * dt; if (b.life < .3) b.m.scale.multiplyScalar(.86); if (b.life <= 0) b.m.visible = false; }
+    const q = t - starT; star.visible = q < .55; if (star.visible) { const z = q < .12 ? back(q / .12) : 1 - ease((q - .3) / .25); star.scale.setScalar(Math.max(.01, z)); star.rotation.z = .2 + q * .5; }
+    if (shake > .002 && !calm) { cam.position.x = (Math.random() - .5) * shake; cam.position.y = (Math.random() - .5) * shake; shake *= Math.exp(-dt * 9); } else { cam.position.x = cam.position.y = 0; }
+    cam.position.z = cam.userData.z * (mode === "reveal" && s > .62 && !calm ? 1 - .05 * Math.sin(Math.min(1, (s - .62) / .9) * Math.PI) : 1);
+    R.render(scene, cam);
+  }
+  requestAnimationFrame(frame);
+  const to = (m, r) => { mode = m; t0 = now(); res = r === undefined ? null : r; hit = false; };
+  $("cv").addEventListener("webglcontextlost", e => { e.preventDefault(); });
+  return { ok: true, skins, icon, demo() { to("demo"); demoAt = 0; }, ready() { to("ready"); }, pump() { mode = "pump"; pumpT = now(); }, reveal(a, b) { to("reveal", [a, b]); }, end(w) { to("end", w); if (w > 0) for (let i = 0; i < 3; i++) setTimeout(() => burst(-1, ["#ffd23f", "#ffffff", myColour, "#ff7a59", "#2f7de1"], 22, 5), i * 350); }, _: { get hands() { return [A, B]; }, POSES } };
+})();
+
+/* ---------------- screens ---------------- */
+const shade = (c, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+const sides = o => { const s = document.documentElement.style; s.setProperty("--me", myColour); s.setProperty("--op", o); s.setProperty("--meb", shade(myColour, .62)); s.setProperty("--opb", shade(o, .62)); };
+function show(id) { for (const s of ["menu", "bots", "online", "wait", "game"]) $(s).hidden = s !== id; }
+const opColour = () => (M ? M.colour : COLOURS[2]);
+function paint() {                                                       // my colour everywhere: glove, side of the screen and the three buttons
+  if (show3.ok) document.querySelectorAll(".pk").forEach(b => { b.replaceChildren(Object.assign(new Image(), { src: show3.icon("glove", myColour, +b.dataset.c), alt: "" }), NAMES[b.dataset.c]); });
+}
+function menuScene() { const other = COLOURS.find(c => c !== myColour && c === "#e2509a") || COLOURS[1]; sides(other); show3.skins(["glove", myColour], ["glove", other]); show3.demo(); }
+COLOURS.forEach((c, i) => { const b = document.createElement("button"); b.type = "button"; b.style.setProperty("--c", c); b.setAttribute("aria-label", ["Teal", "Blue", "Pink", "Purple", "Gold", "Green"][i] + " glove"); const mark = () => [...$("swatches").children].forEach((x, k) => { x.classList.toggle("on", COLOURS[k] === myColour); x.setAttribute("aria-pressed", COLOURS[k] === myColour); });
+  b.onclick = () => { myColour = c; store.set("colour", c); mark(); paint(); menuScene(); sfx.tap(); }; $("swatches").append(b); if (i === COLOURS.length - 1) mark(); });
+Object.entries(BOTS).forEach(([k, b]) => { const e = document.createElement("button"); e.type = "button"; e.className = "lvl"; e.dataset.level = k; e.style.setProperty("--c", b.colour + "55"); const pic = show3.ok ? Object.assign(new Image(), { src: show3.icon(b.skin, b.colour, k === "easy" ? 1 : k === "medium" ? 0 : 2), alt: "" }) : Object.assign(document.createElement("i"), { textContent: ["✋", "✊", "✌️"][Object.keys(BOTS).indexOf(k)] });
+  const t = document.createElement("div"); t.append(Object.assign(document.createElement("b"), { textContent: b.name }), Object.assign(document.createElement("span"), { textContent: b.text })); e.append(pic, t); e.onclick = () => startBot(k); $("lvls").append(e); });
+document.querySelectorAll("[data-target] button").forEach(b => b.onclick = () => { target = +b.dataset.v; document.querySelectorAll("[data-target] button").forEach(x => x.classList.toggle("on", +x.dataset.v === target)); sfx.tap(); });
+function remember() { myName = cleanName($("nameIn").value); $("nameIn").value = myName; store.set("name", myName); }
+$("nameIn").value = myName;
+$("mBot").onclick = () => { remember(); sfx.tap(); show("bots"); };
+$("mOnline").onclick = () => { remember(); sfx.tap(); $("onMsg").textContent = ""; show("online"); };
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { closeNet(); show("menu"); });
+
+/* ---------------- the bots: they never see your pick, they only remember what you played before ---------------- */
+const LOG = { me: [], op: [] };                                          // moves played against this bot
+function guesses() {                                                     // different ways to guess the player's next move
+  const h = LOG.me, o = LOG.op, n = h.length, g = [];
+  if (!n) return g;
+  const most = [0, 0, 0]; h.slice(-12).forEach((c, i, a) => { most[c] += .6 + i / a.length; }); g.push(most.indexOf(Math.max(...most)));                       // your favourite
+  g.push(h[n - 1], (h[n - 1] + 1) % 3, (h[n - 1] + 2) % 3);                                                                                                  // the same again, or going around
+  const w = judge(h[n - 1], o[n - 1]); g.push(w > 0 ? h[n - 1] : beats(o[n - 1]), w < 0 ? beats(o[n - 1]) : h[n - 1]);                                      // stay after a win, change after a loss
+  for (const both of [false, true]) for (const len of [1, 2, 3]) { let hit = -1; const v = [0, 0, 0]; for (let i = len; i < n; i++) { let same = true; for (let k = 1; k <= len && same; k++) if (h[i - k] !== h[n - k] || (both && o[i - k] !== o[n - k])) same = false; if (same) { v[h[i]] += .7 + i / n; hit = 1; } } g.push(hit < 0 ? -1 : v.indexOf(Math.max(...v))); }
+  return g;
+}
+let trust = [], lastGuess = [];
+function learn(mine) { lastGuess.forEach((g, i) => { trust[i] = (trust[i] || 0) * .86 + (g < 0 ? 0 : g === mine ? 1 : -.5); }); }
+function botPick(level) {
+  const g = lastGuess = guesses();
+  if (!g.length) return secure();
+  let best = -1, sure = .35; g.forEach((v, i) => { if (v >= 0 && (trust[i] || 0) > sure) { sure = trust[i]; best = i; } });                                  // the guess that was right most often lately
+  if (best < 0) return secure();
+  const luck = Math.random(), next = g[best];
+  if (level === "easy") return luck < .4 ? (next + 2) % 3 : secure();                                                                                       // guesses your move, then kindly loses to it
+  if (level === "medium") return luck < .4 ? beats(next) : secure();
+  return luck < .06 ? secure() : beats(next);
+}
+
+/* ---------------- the match ---------------- */
+let M = null, clockTimer = 0, stepTimers = [];
+const later = (f, ms) => { const m = M; stepTimers.push(setTimeout(() => { if (M === m) f(); }, ms)); };
+function clearSteps() { stepTimers.forEach(clearTimeout); stepTimers = []; clearTimeout(clockTimer); $("clock").className = "idle"; }
+function big(t, s) { const e = $("big"); e.textContent = t; e.classList.remove("pop"); void e.offsetWidth; e.classList.add("pop"); if (s !== undefined) $("sub").textContent = s; }
+function pips(el, n) { el.replaceChildren(...Array.from({ length: M.target }, (_, i) => { const p = document.createElement("i"); if (i < n) p.className = "on"; return p; })); }
+function hud() { $("nmMe").textContent = myName; $("nmOp").textContent = M.op; pips($("pipMe"), M.s[0]); pips($("pipOp"), M.s[1]); $("vs").textContent = M.s[0] + " : " + M.s[1]; }
+function newMatch(o) {
+  clearSteps(); M = Object.assign({ g: 1, r: 0, s: [0, 0], phase: "", mine: -1 }, o); sides(M.colour);
+  show3.skins(["glove", myColour], [M.skin, M.colour]); show("game"); $("ping").textContent = M.online ? "Connected" : M.level === "easy" ? "Easy bot" : M.level === "medium" ? "Medium bot" : "Hard bot"; hud(); nextRound();
+}
+function startBot(level) { const b = BOTS[level]; LOG.me = []; LOG.op = []; trust = []; lastGuess = []; sfx.tap(); newMatch({ op: b.name, skin: b.skin, colour: b.colour, level, target }); }
+function nextRound() {
+  M.r++; M.phase = "pick"; M.mine = -1; M.salt = ""; $("end").hidden = true; $("leave").hidden = false; $("picks").hidden = false; document.querySelectorAll(".pk").forEach(b => { b.disabled = false; b.classList.remove("mine"); }); show3.ready();
+  const point = M.s[0] === M.target - 1 || M.s[1] === M.target - 1, b = BOTS[M.level];
+  big("Your pick!", point ? "Match point" : b && M.r % 2 === 0 ? b.name + ": " + b.lines[rnd(3)] : "Round " + M.r);
+  if (M.online) { runClock(PICK_SECONDS); if (friendReady()) $("sub").textContent = M.op + " is ready"; }
+}
+function runClock(sec) {                                                 // online only: if you don't pick in time, the game picks for you
+  const c = $("clock"), bar = c.firstElementChild; c.className = ""; bar.style.transition = "none"; bar.style.transform = "scaleX(1)"; void bar.offsetWidth; bar.style.transition = "transform " + sec + "s linear"; bar.style.transform = "scaleX(0)";
+  clearTimeout(clockTimer); const m = M, r = M.r, g = M.g; clockTimer = setTimeout(() => { if (M === m && m.phase === "pick" && m.r === r && m.g === g) choose(secure()); }, sec * 1000);
+}
+function choose(c) {
+  if (!M || M.phase !== "pick" || !(c >= 0 && c < 3)) return;
+  M.phase = "wait"; M.mine = c; document.querySelectorAll(".pk").forEach(b => { b.disabled = true; b.classList.toggle("mine", +b.dataset.c === c); }); $("clock").className = "idle"; clearTimeout(clockTimer); sfx.tap();
+  if (M.online) { sealPick(); if (M && M.phase === "wait") big("Locked in!", friendReady() ? "Here we go" : "Waiting for " + M.op + "…"); }
+  else { const o = botPick(M.level); learn(c); LOG.me.push(c); LOG.op.push(o); countDown(o); }
+}
+document.querySelectorAll(".pk").forEach(b => b.onclick = () => choose(+b.dataset.c));
+function countDown(o) {
+  if (M.phase !== "wait") return; M.phase = "play"; M.theirs = o;
+  ["Rock", "Paper", "Scissors"].forEach((w, i) => later(() => { big(w + "…", ""); show3.pump(); sfx.pump(i); }, 60 + i * 400));
+  later(() => { big("Shoot!", ""); show3.reveal(M.mine, o); sfx.shoot(); }, 1290); later(scoreRound, 2360);
+}
+function scoreRound() {
+  const w = judge(M.mine, M.theirs); if (w) M.s[w > 0 ? 0 : 1]++; hud();
+  if (!show3.ok) (w ? [sfx.rock, sfx.paper, sfx.scissors][w > 0 ? M.mine : M.theirs] : sfx.draw)();
+  const over = Math.max(...M.s) >= M.target; big(w > 0 ? "You win!" : w < 0 ? M.op + " wins!" : "Same!", w ? VERBS[w > 0 ? M.mine : M.theirs] : "Both played " + NAMES[M.mine].toLowerCase() + ". Go again!");
+  if (w && !over) (w > 0 ? sfx.point : sfx.lost)();
+  later(over ? endMatch : nextRound, over ? 1500 : 1750);
+}
+function endMatch() {
+  const w = M.s[0] > M.s[1]; M.phase = "over"; show3.end(w ? 1 : -1); (w ? sfx.win : sfx.lose)(); big(w ? "You won the match!" : M.op + " won the match", M.s[0] + " : " + M.s[1] + (w ? ". Great job!" : ". Try again!"));
+  fpReport("rockpaperscissors", w ? "win" : "lose", M.s[0]); $("picks").hidden = $("leave").hidden = true; $("end").hidden = false; $("again").hidden = !!(M.online && gone); $("again").disabled = false; $("again").textContent = "Rematch";
+  if (M.online && again.op === M.g) $("sub").textContent = M.op + " wants a rematch!";
+}
+function rematch() { M.g++; M.r = 0; M.s = [0, 0]; hud(); nextRound(); if (M.online) tryOpen(); }
+$("again").onclick = () => {
+  if (!M || M.phase !== "over") return; sfx.tap();
+  if (!M.online) return rematch();
+  if (gone) return; again.me = M.g; net.send({ t: "again", g: M.g }); if (again.op === M.g) rematch(); else { $("again").disabled = true; $("again").textContent = "Waiting for " + M.op + "…"; }
+};
+const LEAVE = "Leave this game? Your friend will see that you left.";
+const busy = () => !!(M && M.online && !gone && M.phase !== "over");
+function goMenu() { closeNet(); clearSteps(); M = null; show("menu"); menuScene(); }
+$("endMenu").onclick = $("leave").onclick = () => { busy() ? fpAsk(LEAVE, goMenu) : goMenu(); };
+fpGuardArrow(busy, LEAVE, () => closeNet());
+document.addEventListener("keydown", e => { if ($("game").hidden || /INPUT/.test(e.target.tagName)) return; const c = { r: 0, p: 1, s: 2, 1: 0, 2: 1, 3: 2 }[e.key.toLowerCase()]; if (c !== undefined) choose(c); });
+
+/* ---------------- online: the connection ---------------- */
+const myId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+class Net {
+  constructor(room) { this.room = room; this.seen = new Set(); this.closed = false; this.had = false; this.line = Promise.resolve(); this.on = {}; }
+  url(p) { return `${RELAY_URL}/chess/${this.room}${p}.json`; }
+  start() {
+    this.es = new EventSource(this.url("/msgs")); this.es.onopen = () => { if (!this.closed && this.on.open) this.on.open(); }; this.es.onerror = () => { if (!this.closed && this.on.err) this.on.err(); };
+    const f = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m || this.closed) return;
+      if (m.path === "/") { if (m.data) Object.keys(m.data).sort().forEach(k => this.item(k, m.data[k])); else if (this.had) this.item("gone", { d: { t: "bye" } }); } else if (m.path.indexOf("/", 1) < 0) this.item(m.path.slice(1), m.data); };
+    this.es.addEventListener("put", f); this.es.addEventListener("patch", f);
+  }
+  item(key, m) { if (!m || typeof m !== "object" || this.seen.has(key)) return; this.seen.add(key); this.had = true; if (m.from !== myId && this.on.data) this.on.data(m.d); }
+  /* messages go out one after another and are tried again when the internet is weak, so nothing gets lost or mixed up */
+  send(d) { if (this.closed) return; this.line = this.line.then(async () => { for (let i = 0; i < 6; i++) { try { const r = await fetch(this.url("/msgs"), { method: "POST", body: JSON.stringify({ from: myId, d, at: Date.now() }), keepalive: true }); if (r.ok) return; } catch (e) {} if (this.closed && i) return; await new Promise(k => setTimeout(k, 400 * (i + 1))); } }); }
+  quick(d) { fetch(this.url("/msgs"), { method: "POST", body: JSON.stringify({ from: myId, d, at: Date.now() }), keepalive: true }).catch(() => {}); }
+  close(wipe) { if (this.closed) return; this.closed = true; if (this.es) this.es.close(); if (wipe) fetch(this.url(""), { method: "PUT", body: "null", keepalive: true }).catch(() => {}); }
+}
+let net = null, isHost = false, started = false, gone = false, guestId = "", again = { me: 0, op: 0 }, theirs = {}, pingT = 0, joinT = 0, knockT = 0, lastPong = 0;
+function closeNet() {
+  clearInterval(pingT); clearInterval(knockT); clearTimeout(joinT); const n = net, wipe = isHost, tell = started && !gone; net = null; started = false; if (!n) return;
+  n.on = {}; if (tell) n.quick({ t: "bye" }); setTimeout(() => n.close(wipe), 500);
+}
+window.addEventListener("pagehide", () => { if (net && started && !gone) net.quick({ t: "bye" }); });
+const onMsg = t => { $("onMsg").textContent = t; }, waitMsg = t => { $("waitMsg").textContent = t; };
+function openRoom(code, host) { closeNet(); gone = false; isHost = host; guestId = ""; again = { me: 0, op: 0 }; theirs = {}; net = new Net("R" + code); net.on.data = hear; net.on.err = () => { if (!started) waitMsg("Having trouble reaching the game service. Still trying…"); }; }
+$("createBtn").onclick = () => {
+  sfx.tap(); const code = Array.from({ length: 5 }, () => ALPHABET[rnd(ALPHABET.length)]).join(""); openRoom(code, true); net.start();
+  $("waitTitle").textContent = "Waiting for your friend"; $("codeBlock").hidden = false; $("codeShow").textContent = code; $("linkShow").textContent = location.href.split(/[?#]/)[0] + "?join=" + code; $("shareBtn").hidden = !navigator.share; waitMsg("Send the code or the link to your friend. Keep this page open."); show("wait");
+};
+$("copyBtn").onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText($("linkShow").textContent) : Promise.reject()).then(() => waitMsg("Link copied. Send it to your friend."), () => waitMsg("Hold the link to copy it.")); };
+$("shareBtn").onclick = () => { navigator.share({ title: "Rock Paper Scissors", text: "Play Rock Paper Scissors with me! Code: " + $("codeShow").textContent, url: $("linkShow").textContent }).catch(() => {}); };
+$("waitCancel").onclick = () => { closeNet(); onMsg(""); show("online"); };
+function join(code) {
+  code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); if (code.length !== 5) { show("online"); return onMsg("Type the 5 letter code from your friend."); }
+  remember(); openRoom(code, false); $("waitTitle").textContent = "Joining"; $("codeBlock").hidden = true; waitMsg("Connecting to your friend…"); show("wait");
+  const knock = () => { if (net && !started) net.send({ t: "join", id: myId, n: myName, c: myColour }); }; net.on.open = () => { knock(); clearInterval(knockT); knockT = setInterval(knock, 3000); }; net.start();
+  joinT = setTimeout(() => { if (!started) { closeNet(); show("online"); onMsg("Could not find that game. Check the code, and ask your friend to keep the game open."); } }, 14000);
+}
+$("joinBtn").onclick = () => join($("codeIn").value); $("codeIn").onkeydown = e => { if (e.key === "Enter") join($("codeIn").value); };
+
+/* ---------------- online: nobody can peek ----------------
+   Each player first sends a "sealed" pick (a SHA-256 code of the move and a secret word). Only when both sealed picks
+   have arrived do the phones open them, and each phone checks that the opened move fits the sealed one. */
+function sha256(s) {
+  const K = [], H = []; let n = 2; const frac = x => ((x - Math.floor(x)) * 4294967296) | 0; while (K.length < 64) { let p = true; for (let i = 2; i * i <= n; i++) if (n % i === 0) { p = false; break; } if (p) { if (H.length < 8) H.push(frac(Math.sqrt(n))); K.push(frac(Math.cbrt(n))); } n++; }
+  const b = [...unescape(encodeURIComponent(s))].map(c => c.charCodeAt(0)), L = b.length * 8; b.push(128); while (b.length % 64 !== 56) b.push(0); for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : (L >>> (i * 8)) & 255); const rr = (x, k) => (x >>> k) | (x << (32 - k));
+  for (let o = 0; o < b.length; o += 64) { const w = []; for (let i = 0; i < 64; i++) w[i] = i < 16 ? (b[o + i * 4] << 24) | (b[o + i * 4 + 1] << 16) | (b[o + i * 4 + 2] << 8) | b[o + i * 4 + 3] : (w[i - 16] + (rr(w[i - 15], 7) ^ rr(w[i - 15], 18) ^ (w[i - 15] >>> 3)) + w[i - 7] + (rr(w[i - 2], 17) ^ rr(w[i - 2], 19) ^ (w[i - 2] >>> 10))) | 0;
+    let [a, B, c, d, e, f, g, h] = H; for (let i = 0; i < 64; i++) { const x = (h + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0, y = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & B) ^ (a & c) ^ (B & c))) | 0; h = g; g = f; f = e; e = (d + x) | 0; d = c; c = B; B = a; a = (x + y) | 0; } [a, B, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; }); }
+  return H.map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+const seal = (id, g, r, c, salt) => sha256([id, g, r, c, salt].join("|"));
+const slot = (g, r) => (theirs[g + "." + r] = theirs[g + "." + r] || {});
+const friendReady = () => !!(M && slot(M.g, M.r).h);
+function sealPick() { let salt = ""; try { salt = [...crypto.getRandomValues(new Uint32Array(5))].map(x => x.toString(36)).join(""); } catch (e) { for (let i = 0; i < 6; i++) salt += Math.random().toString(36).slice(2); } M.salt = salt; M.opened = false; net.send({ t: "seal", g: M.g, r: M.r, h: seal(myId, M.g, M.r, M.mine, salt) }); tryOpen(); }
+function tryOpen() {
+  if (!M || !M.online || M.phase !== "wait") return; const f = slot(M.g, M.r); if (!f.h) return;
+  if (!M.opened) { M.opened = true; net.send({ t: "open", g: M.g, r: M.r, c: M.mine, s: M.salt }); const m = M, r = M.r, g = M.g; setTimeout(() => { if (M === m && m.phase === "wait" && m.r === r && m.g === g && !gone) left(M.op + " stopped answering"); }, 25000); }
+  if (f.c === undefined) return; if (seal(net.friend, M.g, M.r, f.c, f.s) !== f.h) return left("That pick did not match");
+  countDown(f.c);
+}
+function left(why) { if (!M || gone) return; gone = true; clearSteps(); clearInterval(pingT); $("ping").textContent = ""; $("picks").hidden = $("leave").hidden = true; $("end").hidden = false; $("again").hidden = true; if (M.phase === "over") $("sub").textContent = why; else { M.phase = "over"; big("Game stopped", why); show3.ready(); } }
+const whole = (n, a, b) => Number.isInteger(n) && n >= a && n <= b;
+function hear(d) {
+  if (!d || typeof d !== "object" || !net) return;
+  if (d.t === "join" && isHost && typeof d.id === "string" && d.id.length < 30) {
+    if (started && d.id !== guestId) return net.send({ t: "full", to: d.id });
+    net.send({ t: "start", to: d.id, id: myId, n: myName, c: myColour, k: target }); if (!started) { guestId = d.id; begin(d.id, d.n, d.c, target); }
+  } else if (d.t === "start" && !isHost && d.to === myId && !started && typeof d.id === "string") begin(d.id, d.n, d.c, [3, 5, 7].includes(d.k) ? d.k : 3);
+  else if (d.t === "full" && d.to === myId && !started) { closeNet(); show("online"); onMsg("That game already has two players."); }
+  else if (!started) return;
+  else if (d.t === "seal" && whole(d.g, 1, 9999) && whole(d.r, 1, 9999) && /^[0-9a-f]{64}$/.test(d.h)) { const f = slot(d.g, d.r); if (!f.h) f.h = d.h; if (M && d.g === M.g && d.r === M.r && M.phase === "pick") $("sub").textContent = M.op + " is ready"; tryOpen(); }
+  else if (d.t === "open" && whole(d.g, 1, 9999) && whole(d.r, 1, 9999) && whole(d.c, 0, 2) && typeof d.s === "string" && d.s.length < 120) { const f = slot(d.g, d.r); if (f.h && f.c === undefined) { f.c = d.c; f.s = d.s; } tryOpen(); }
+  else if (d.t === "again" && M && d.g === M.g) { again.op = d.g; if (M.phase === "over" && again.me === M.g) rematch(); else if (M.phase === "over") $("sub").textContent = M.op + " wants a rematch!"; }
+  else if (d.t === "ping") net.quick({ t: "pong", ts: d.ts });
+  else if (d.t === "pong" && Number.isFinite(d.ts)) { lastPong = Date.now(); const ms = Math.max(1, Date.now() - d.ts); $("ping").textContent = (ms < 300 ? "Good" : ms < 800 ? "Okay" : "Slow") + " connection, " + ms + " ms"; }
+  else if (d.t === "bye") left(M ? M.op + " left the game" : "");
+}
+function begin(friend, n, c, k) {
+  clearTimeout(joinT); clearInterval(knockT); started = true; net.friend = friend; sfx.join(); let col = cleanColour(c); newMatch({ online: true, op: cleanName(n), skin: "glove", colour: col === myColour ? "#ff7a59" : col, target: k });
+  lastPong = Date.now(); clearInterval(pingT); pingT = setInterval(() => { if (!net || gone) return; net.quick({ t: "ping", ts: Date.now() }); const quiet = Date.now() - lastPong; if (quiet > 70000) left(M.op + " lost the connection"); else if (quiet > 16000) $("ping").textContent = "Connection lost? Waiting…"; }, 5000);
+}
+
+/* ---------------- start ---------------- */
+soundLabel(); paint(); menuScene(); show("menu");
+{ const j = new URLSearchParams(location.search).get("join"); if (j) { $("codeIn").value = j.toUpperCase().slice(0, 5); setTimeout(() => join(j), 150); } }
+</script>
+</body>
+</html>
