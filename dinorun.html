@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tango's Wild Run</title>
+<style>
+  :root { --ink:#3b1f47; --paper:#fffaf0; --sun:#ffc928; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { color: var(--ink); background: #7fd4ff; font-family: ui-rounded, "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible, a:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
+  .rb { position: fixed; z-index: 60; top: max(10px, env(safe-area-inset-top)); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; color: #fff; background: rgba(59,31,71,.85); border: 2px solid rgba(255,255,255,.6); text-decoration: none; cursor: pointer; }
+  .rb svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .rb:active { transform: scale(.94); }
+  .home-btn { left: max(10px, env(safe-area-inset-left)); } #sndBtn { right: max(10px, env(safe-area-inset-right)); } #pauseBtn { right: calc(max(10px, env(safe-area-inset-right)) + 52px); }
+  #sndBtn.off .on, #sndBtn:not(.off) .no { display: none; }
+  #hud { position: fixed; z-index: 10; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+  #hud div { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 13px; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; }
+  #hud svg { width: 21px; height: 21px; }
+  #power { position: fixed; z-index: 10; top: calc(max(12px, env(safe-area-inset-top)) + 48px); left: 50%; width: 170px; height: 14px; margin-left: -85px; border: 3px solid var(--ink); border-radius: 8px; background: #fff; overflow: hidden; pointer-events: none; } #power i { display: block; height: 100%; background: linear-gradient(90deg, #ff5d5d, #ffb52e, #ffe94a, #5ad65f, #42b7ff, #b06bff); transform-origin: left; }
+  #toast { position: fixed; z-index: 9; top: 24%; left: 10px; right: 10px; text-align: center; font-size: clamp(28px, 7.5vw, 54px); font-weight: 900; color: #fff; pointer-events: none; opacity: 0; text-shadow: 0 3px 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 2px 4px 0 var(--ink), -2px 4px 0 var(--ink); }
+  #toast.go { animation: toast 1.9s both; } @keyframes toast { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.12); } 22%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-24px); } }
+  .pad { position: fixed; z-index: 12; bottom: max(14px, env(safe-area-inset-bottom)); width: 116px; height: 92px; padding: 0; font-size: 17px; font-weight: 900; color: #fff; background: rgba(59,31,71,.62); border: 3px solid rgba(255,255,255,.85); border-radius: 26px; touch-action: none; }
+  .pad svg { display: block; width: 40px; height: 34px; margin: 0 auto 1px; fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; } .pad.on { background: rgba(59,31,71,.9); transform: translateY(3px); }
+  #duckBtn { left: max(14px, env(safe-area-inset-left)); } #jumpBtn { right: max(14px, env(safe-area-inset-right)); }
+  @media (min-height: 700px) and (orientation: portrait) { .pad { width: 40vw; max-width: 210px; height: 118px; bottom: max(26px, env(safe-area-inset-bottom)); } }
+  @media (max-height: 460px) { .pad { width: 96px; height: 70px; font-size: 14px; } .pad svg { height: 26px; } }
+  @media (max-width: 640px) { #hud { top: calc(max(10px, env(safe-area-inset-top)) + 54px); } #power { top: calc(max(10px, env(safe-area-inset-top)) + 102px); } }
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; overflow-y: auto; touch-action: pan-y; padding: 62px 14px max(18px, env(safe-area-inset-bottom)); }
+  .screen > * { flex: none; } .screen::before, .screen::after { content: ""; margin: auto; }
+  h1 { margin: 0 0 12px; text-align: center; font-size: clamp(34px, 9.5vw, 60px); line-height: .95; font-weight: 900; color: var(--sun); text-shadow: 0 3px 0 var(--ink), 0 -3px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink), 2px 5px 0 var(--ink), -2px 5px 0 var(--ink); } h1 span { color: #fff; }
+  .card { width: min(100%, 430px); padding: 16px; background: var(--paper); border: 4px solid var(--ink); border-radius: 28px; box-shadow: 0 7px 0 var(--ink); text-align: center; }
+  .card h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.1; } .card p { margin: 0 0 10px; font-size: 16px; font-weight: 700; }
+  .btn { display: block; width: 100%; min-height: 54px; margin-top: 11px; padding: 8px 14px; font-size: 20px; font-weight: 900; color: #fff; background: #13803c; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 5px 0 var(--ink); cursor: pointer; } .btn.plain { min-height: 46px; font-size: 17px; color: var(--ink); background: #fff; } .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .seg { display: flex; gap: 7px; } .seg button { flex: 1; min-height: 46px; padding: 4px; font-size: 16px; font-weight: 900; background: #fff; border: 3px solid var(--ink); border-radius: 14px; cursor: pointer; } .seg button.on { background: var(--sun); }
+  #dinos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 10px; } #dinos button { position: relative; min-width: 0; aspect-ratio: 1; padding: 0; background: #d8f1ff; border: 3px solid var(--ink); border-radius: 14px; cursor: pointer; overflow: hidden; } #dinos canvas { display: block; width: 100%; height: 100%; } #dinos .on { background: var(--sun); } #dinos .lock canvas { filter: brightness(0) opacity(.35); }
+  #who { min-height: 21px; margin: 0 0 8px; font-size: 15px; } #how { margin: 11px 0 0; font-size: 14px; }
+  .stats { display: flex; gap: 8px; margin: 4px 0 2px; } .stats div { flex: 1; padding: 7px 4px; font-size: 14px; font-weight: 800; background: #fff; border: 3px solid var(--ink); border-radius: 14px; } .stats b { display: block; font-size: 23px; }
+  @media (max-height: 520px) { .screen { padding-top: 12px; } h1 { font-size: 30px; margin-bottom: 8px; } h1 br { display: none; } .card { width: min(100%, 520px); padding: 10px 14px; } .btn { min-height: 44px; margin-top: 8px; } #dinos { width: min(330px, 100%); margin-inline: auto; } }
+  @media (prefers-reduced-motion: reduce) { #toast.go { animation-timing-function: step-end; } }
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="The game"></canvas>
+<a class="rb home-btn" href="https://funfullplay.com/" target="_top" aria-label="Back to the home page" title="Back to the home page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
+<button class="rb" id="pauseBtn" type="button" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6v12M15.500 6v12" stroke-width="4"/></svg></button>
+<button class="rb" id="sndBtn" type="button" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="no" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+<div id="hud" hidden><div id="hearts" aria-label="Hearts"></div><div aria-label="Fruit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-5 0-8-4-8-8.500S7.500 6 12 8c4.500-2 8 .5 8 4.500S17 21 12 21z" fill="#ff5d6c" stroke="#3b1f47" stroke-width="2.400"/><path d="M12 8c0-3 1.500-5 4-5" fill="none" stroke="#2c9a4b" stroke-width="3" stroke-linecap="round"/></svg><span id="fruitN">0</span></div><div><span id="metres">0 m</span></div></div>
+<div id="power" hidden><i></i></div>
+<div id="toast" role="status"></div>
+<button class="pad" id="duckBtn" type="button" hidden><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 11l12 13 12-13"/></svg>Duck</button>
+<button class="pad" id="jumpBtn" type="button" hidden><svg viewBox="0 0 40 34" aria-hidden="true"><path d="M8 23l12-13 12 13"/></svg>Jump</button>
+
+<div class="screen" id="menu">
+  <h1>Tango's<br> <span>Wild Run</span></h1>
+  <div class="card">
+    <div id="dinos" role="group" aria-label="Pick your dinosaur"></div>
+    <p id="who"></p>
+    <div class="seg" id="levels"><button type="button" data-l="0">Easy</button><button type="button" data-l="1">Normal</button><button type="button" data-l="2">Hard</button></div>
+    <button class="btn" id="play" type="button">Run!</button>
+    <button class="btn plain" data-music type="button"></button>
+    <p id="how"></p>
+  </div>
+</div>
+<div class="screen" id="pause" hidden><div class="card"><h2>Tango is resting</h2><button class="btn" id="resume" type="button">Keep running</button><button class="btn plain" data-music type="button"></button><button class="btn plain" data-menu type="button">Menu</button></div></div>
+<div class="screen" id="over" hidden><div class="card"><h2 id="overT"></h2><p id="overP"></p><div class="stats"><div><b id="sM"></b>run</div><div><b id="sF"></b>fruit</div><div><b id="sB"></b>best</div></div><button class="btn" id="againBtn" type="button">Run again</button><button class="btn plain" data-menu type="button">Menu</button></div></div>
+<script>
+/* Shared helpers. 1) tell the FunFull Play website how a game ended, 2) the back arrow, 3) a "leave the game?" question. */
+window.fpReport = function (game, result, score) {
+  try { if (window.parent && window.parent !== window) window.parent.postMessage({ fp: 1, game: game, result: result, score: score || 0 }, "*"); } catch (e) {}
+};
+(function () {
+  const arrow = document.querySelector(".home-btn");
+  window.fpAsk = function (question, yes) {                 // browsers block their own pop-up inside a website frame, so we draw ours
+    if (document.getElementById("fpAsk")) return;
+    const back = document.createElement("div"); back.id = "fpAsk";
+    back.style.cssText = "position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,10,25,.75);font-family:system-ui,Arial,sans-serif";
+    const card = document.createElement("div"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    card.style.cssText = "max-width:340px;background:#1f3b5c;color:#fff;border-radius:18px;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6)";
+    const p = document.createElement("p"); p.textContent = question; p.style.cssText = "margin:0 0 16px;font-size:18px;line-height:1.4;color:#fff";
+    const row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px";
+    const button = (label, colour, action) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.style.cssText = "flex:1;min-height:46px;margin:0;padding:10px;border:0;border-radius:12px;color:#fff;cursor:pointer;font:700 16px system-ui,Arial,sans-serif;background:" + colour;
+      b.onclick = () => { back.remove(); if (action) action(); }; row.appendChild(b); return b; };
+    const stay = button("Stay", "#22a366"); button("Leave", "#dc2626", yes);
+    card.append(p, row); back.appendChild(card); document.body.appendChild(back); stay.focus();
+  };
+  window.fpGuardArrow = function (isPlaying, question, leave) {   // ask before the back arrow leaves an online game
+    let sure = false;
+    arrow.addEventListener("click", e => {
+      if (!sure && isPlaying()) { e.preventDefault(); fpAsk(question, () => { sure = true; arrow.click(); }); return; }
+      leave();
+    });
+  };
+})();
+</script>
+<script>
+"use strict";
+/* Tango's Wild Run. Jump, duck and collect fruit through five colourful worlds. Everything is drawn with code. */
+const $ = id => document.getElementById(id), cv = $("cv"), g = cv.getContext("2d");
+const INK = "#3b1f47", TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)], lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const store = { get(k) { try { return localStorage.getItem("tango-" + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem("tango-" + k, v); } catch (e) {} } };
+const DINOS = [
+  { name: "Tango", need: 0,   skin: "#ff9440", dark: "#e56f1f", belly: "#ffe2b0", frill: "#2fa8e8", frill2: "#a8e6ff", spot: "#ffc24a" },
+  { name: "Minty", need: 150,  skin: "#4fd6a6", dark: "#2bab81", belly: "#e2ffe9", frill: "#ff6fa8", frill2: "#ffd0e2", spot: "#c7f56b" },
+  { name: "Berry", need: 400, skin: "#a876f0", dark: "#7e4fc9", belly: "#f0e2ff", frill: "#ffc928", frill2: "#fff1ad", spot: "#ff8fd0" },
+  { name: "Sunny", need: 900, skin: "#ffd43b", dark: "#e3a90f", belly: "#fff8d6", frill: "#ff5d4d", frill2: "#ffc2b0", spot: "#ff9f3f" },
+  { name: "Rosie", need: 1600, skin: "#ff7fae", dark: "#dd5288", belly: "#ffe6ef", frill: "#1fbfb0", frill2: "#b5f5ea", spot: "#fff" },
+  { name: "Cosmo", need: 2500, skin: "#4566d8", dark: "#2c45a6", belly: "#cfdcff", frill: "#9be63f", frill2: "#e5ffc0", spot: "#ffe94a" }
+];
+const LEVELS = [{ v0: 300, v1: 460, hearts: 3, gap: 1.35, birds: .8 }, { v0: 360, v1: 640, hearts: 3, gap: 1.1, birds: 1 }, { v0: 450, v1: 800, hearts: 1, gap: .98, birds: 1.2 }];
+const WORLDS = [
+  { name: "Sunny Desert",    sky: ["#36b4ff", "#ffe3a0"], far: "#f2a56b", near: "#e97f52", top: "#ffd45e", edge: "#fff0a8", soil: "#ef9f45", deep: "#d97a34", things: ["cactus", "cactusTall", "cactusTwins", "rock"], fly: ["bird"], bird: ["#ff5d6c", "#ffc928", "#fff3d0"], decor: ["mesa", "bigCactus"], sun: 1 },
+  { name: "Splash Beach",    sky: ["#22c4e8", "#c9fff2"], far: "#35c2c9", near: "#5fdc9b", top: "#fff0b8", edge: "#ffffff", soil: "#ffd38a", deep: "#f0b565", things: ["castle", "crab", "ball", "cactus"], fly: ["bird"], bird: ["#ffffff", "#ff9440", "#d9f1ff"], decor: ["palm", "sail"], sun: 1 },
+  { name: "Mushroom Forest", sky: ["#66d3b5", "#f3ffb5"], far: "#58b96b", near: "#2f9c5c", top: "#8be04e", edge: "#d2ff8a", soil: "#a8683f", deep: "#7f4a30", things: ["mushroom", "log", "stump", "mushTwins"], fly: ["bee", "bird"], bird: ["#3f8cff", "#ffd43b", "#d5e8ff"], decor: ["tree", "bigMush"], sun: 1 },
+  { name: "Snowy Hills",     sky: ["#6aa8ff", "#ffe1f2"], far: "#b9d3ff", near: "#e6f2ff", top: "#ffffff", edge: "#d6eaff", soil: "#9cc7f5", deep: "#6f9fe0", things: ["snowman", "ice", "gift", "rock"], fly: ["bird"], bird: ["#b06bff", "#ffc928", "#eedcff"], decor: ["pine", "pine", "igloo"], sun: .6 },
+  { name: "Glow Valley",     sky: ["#2a1f78", "#ff7fb8"], far: "#6a3fb5", near: "#46308f", top: "#37d6c0", edge: "#a6fff0", soil: "#4b3a9c", deep: "#33286f", things: ["crystal", "crystalTwins", "glowCactus", "rock"], fly: ["bat", "bird"], bird: ["#ff8f3c", "#7df9ff", "#ffe3c4"], decor: ["glowTree", "bigCrystal"], sun: 0 }
+];
+/* size of what you can bump into: half width, height, and how much of the width counts */
+const SIZE = { cactus: [24, 60], cactusTall: [25, 82], cactusTwins: [50, 60, 1], rock: [32, 42], castle: [42, 62], crab: [34, 44], ball: [28, 56], mushroom: [32, 62], mushTwins: [52, 60, 1], log: [46, 48], stump: [32, 50], snowman: [29, 82], ice: [40, 60], gift: [30, 54], crystal: [30, 72], crystalTwins: [52, 62, 1], glowCactus: [24, 66] };
+
+/* ---------------- drawing tools ---------------- */
+function mix(a, b, k) { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, "0")).join(""); }
+let c = g;
+function ink(fill, lw) { if (fill) { c.fillStyle = fill; c.fill(); } if (lw !== 0) { c.strokeStyle = INK; c.lineWidth = lw || 4; c.lineJoin = c.lineCap = "round"; c.stroke(); } }
+function oval(x, y, rx, ry, fill, lw, a) { c.beginPath(); c.ellipse(x, y, rx, ry, a || 0, 0, TAU); ink(fill, lw); }
+function poly(pts, fill, lw) { c.beginPath(); pts.forEach((p, i) => c[i ? "lineTo" : "moveTo"](p[0], p[1])); c.closePath(); ink(fill, lw); }
+function box(x, y, w, h, r, fill, lw) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); ink(fill, lw); }
+function line(pts, col, w) { c.beginPath(); pts.forEach((p, i) => c[i ? "lineTo" : "moveTo"](p[0], p[1])); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = "round"; c.stroke(); }
+function tube(pts, col, w) { line(pts, INK, w + 8); line(pts, col, w); }
+function eye(x, y, r, shut) { if (shut) { c.beginPath(); c.arc(x, y - 1, r, .15 * Math.PI, .85 * Math.PI); ink(0, 3); return; } oval(x, y, r, r * 1.2, "#fff", 2.5); oval(x + r * .28, y + r * .1, r * .58, r * .78, INK, 0); oval(x + r * .46, y - r * .32, r * .24, r * .28, "#fff", 0); }
+function face(x, y, s) { eye(x - 8 * s, y, 5 * s); eye(x + 8 * s, y, 5 * s); c.beginPath(); c.arc(x, y + 6 * s, 5 * s, .15 * Math.PI, .85 * Math.PI); ink(0, 2.5); oval(x - 14 * s, y + 7 * s, 4 * s, 2.6 * s, "rgba(255,90,130,.5)", 0); oval(x + 14 * s, y + 7 * s, 4 * s, 2.6 * s, "rgba(255,90,130,.5)", 0); }
+
+/* ---------------- the dinosaur: feet at 0,0 and looking right ---------------- */
+function dino(p, o) {
+  const k = o.duck || 0, t = o.t, air = o.air, hurt = o.hurt, L = (a, b) => lerp(a, b, k), bob = air ? 0 : Math.abs(Math.sin(t)) * 3 * (1 - k * .5), by = L(-41, -26) - bob, brx = L(42, 50), bry = L(29, 21), hx = L(38, 56), hy = L(-62, -28) - bob * 1.3;
+  const leg = (x, ph, col, z) => { const a = air ? (x > 0 ? -.9 : .8) : Math.sin(t + ph) * .75, up = air ? 5 : Math.max(0, Math.cos(t + ph)) * 7, h = L(25, 15); c.save(); c.translate(x, by + L(15, 9)); c.rotate(a); box(-9, 0, 18, h - up * .6, 8, col); if (z) for (const q of [-4, 2]) line([[q, h - up * .6 - 4], [q + 1, h - up * .6 - 1]], INK, 2); c.restore(); };
+  // tail
+  const w = Math.sin(t * .9) * 5; c.beginPath(); c.moveTo(-26, by - bry + 7); c.quadraticCurveTo(-52, by - 14 + w * .3, L(-74, -84), by - L(20, 2) + w); c.quadraticCurveTo(-58, by + 14, -24, by + bry - 5); ink(p.skin);
+  leg(-19, 2.4, p.dark); leg(24, 5.2, p.dark);
+  oval(-4, by, brx, bry, p.skin);
+  c.save(); c.beginPath(); c.ellipse(-4, by, brx - 2, bry - 2, 0, 0, TAU); c.clip(); oval(4, by + bry * .82, brx * .86, bry * .7, p.belly, 0); for (const [x, y, r] of [[-28, -13, 7], [-12, -20, 6], [-20, 0, 4.5], [6, -17, 5]]) oval(x, by + y * bry / 29, r, r * .85, p.spot, 0); c.restore();
+  leg(-26, 0, p.skin, 1); leg(17, 2.9, p.skin, 1);
+  // frill
+  c.save(); c.translate(hx - L(8, 14), hy - L(2, 2)); c.rotate(L(-.32, -1.05) + (air ? -.12 : Math.sin(t * 2) * .04)); const fr = L(33, 29);
+  c.beginPath(); for (let i = 0; i <= 6; i++) { const a = -Math.PI * .98 + i / 6 * Math.PI * 1.02, x = Math.cos(a) * fr, y = Math.sin(a) * fr; if (!i) c.moveTo(x, y); else { const m = a - Math.PI * .085; c.quadraticCurveTo(Math.cos(m) * fr * 1.33, Math.sin(m) * fr * 1.33, x, y); } } c.quadraticCurveTo(fr * .7, 14, 0, 16); c.quadraticCurveTo(-fr * .8, 14, -fr, -2); ink(p.frill);
+  c.beginPath(); c.arc(0, 0, fr * .66, Math.PI, TAU); ink(p.frill2, 0); for (let i = 0; i < 4; i++) { const a = -Math.PI * .85 + i * .58; oval(Math.cos(a) * fr * .86, Math.sin(a) * fr * .86, 3.4, 3.4, p.frill2, 0); } c.restore();
+  // head
+  c.save(); c.translate(hx, hy); c.rotate(L(0, .06) + (air ? -.08 : 0));
+  c.beginPath(); c.moveTo(-22, 2); c.bezierCurveTo(-22, -24, 8, -27, 18, -13); c.bezierCurveTo(36, -12, 40, 12, 25, 16); c.bezierCurveTo(10, 24, -20, 22, -22, 2); ink(p.skin);
+  c.beginPath(); c.moveTo(27, -8); c.quadraticCurveTo(43, -4, 37, 15); c.quadraticCurveTo(27, 13, 24, 6); c.quadraticCurveTo(22, -2, 27, -8); ink("#ffe08a", 3);
+  poly([[17, -14], [27, -29], [29, -10]], "#fff6dc", 3); poly([[-6, -21], [2, -40], [8, -20]], "#fff6dc", 3); poly([[-17, -16], [-15, -34], [-5, -21]], "#fff6dc", 3);
+  if (hurt) { for (const s of [-1, 1]) line([[4 - 6, -4 - 6 * s], [4 + 6, -4 + 6 * s]], INK, 3.5); oval(20, 13, 5, 4, "#a02c4a", 3); }
+  else { eye(4, -4, 8, o.blink); c.beginPath(); c.moveTo(8, 11); c.quadraticCurveTo(17, 18, 25, 10); if (air || o.happy) { c.quadraticCurveTo(20, 25, 10, 15); ink("#a02c4a", 3); } else ink(0, 3); }
+  oval(-9, 8, 5.5, 4, "rgba(255,70,110,.5)", 0); c.restore();
+}
+
+/* ---------------- things on the ground: bottom middle at 0,0 ---------------- */
+function cactusShape(h, col, light, arms, flower) {
+  if (arms) { tube([[0, -h * .36], [-19, -h * .4], [-19, -h * .64]], col, 9); tube([[0, -h * .28], [19, -h * .32], [19, -h * .52]], col, 9); }
+  box(-12, -h, 24, h + 5, 12, col); line([[-4, -h + 14], [-4, -8]], light, 3); line([[5, -h + 20], [5, -10]], light, 3); c.save(); c.translate(0, -h); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; oval(Math.cos(a) * 6, Math.sin(a) * 5, 5, 5, flower, 2); } oval(0, 0, 4, 4, "#ffe94a", 2); c.restore();
+}
+function mush(h, cap) { box(-11, -h * .6, 22, h * .6 + 4, 8, "#fff3d6"); c.beginPath(); c.moveTo(-31, -h * .5); c.bezierCurveTo(-34, -h * 1.12, 34, -h * 1.12, 31, -h * .5); c.quadraticCurveTo(0, -h * .38, -31, -h * .5); ink(cap); oval(-12, -h * .74, 6, 5, "#fff", 0); oval(9, -h * .82, 5, 4, "#fff", 0); oval(18, -h * .6, 4, 3.5, "#fff", 0); c.save(); c.translate(0, -h * .28); face(0, 0, .6); c.restore(); }
+function gem(x, h, w, a, b) { poly([[x - w, 2], [x - w * .9, -h * .68], [x, -h], [x + w * .9, -h * .62], [x + w, 2]], a); poly([[x - w * .5, -6], [x - w * .45, -h * .62], [x, -h + 9], [x, -6]], b, 0); }
+const DRAW = {
+  cactus() { cactusShape(58, "#35b558", "#7fe08a", true, "#ff6fa8"); }, cactusTall() { cactusShape(80, "#22a37a", "#6ee3b4", true, "#ffb52e"); }, cactusTwins() { c.save(); c.translate(-28, 0); cactusShape(52, "#35b558", "#7fe08a", false, "#ff6fa8"); c.translate(28, 0); cactusShape(40, "#5cc94a", "#a5f07f", false, "#fff"); c.translate(28, 0); cactusShape(56, "#22a37a", "#6ee3b4", false, "#ffb52e"); c.restore(); },
+  glowCactus(t) { c.save(); c.shadowColor = "#7dffe0"; c.shadowBlur = 16; cactusShape(62, "#19c9a7", "#b8fff0", true, "#ff7fd0"); c.restore(); },
+  rock() { c.beginPath(); c.moveTo(-33, 3); c.quadraticCurveTo(-36, -28, -12, -36); c.quadraticCurveTo(12, -46, 27, -22); c.quadraticCurveTo(36, -8, 33, 3); c.closePath(); ink("#a9a0c9"); oval(-10, -26, 9, 5, "#d3cdec", 0, -.4); face(3, -16, .75); },
+  castle() { const s = "#ffcf73", d = "#f2ab4b"; box(-40, -34, 80, 38, 4, s); for (const x of [-36, 14]) { box(x, -48, 22, 48, 3, s); poly([[x - 4, -46], [x + 11, -62], [x + 26, -46]], "#ff6f61", 3.5); } box(-9, -22, 18, 25, 9, d, 3); line([[0, -34], [0, -58]], INK, 3); poly([[1, -58], [17, -52], [1, -46]], "#42b7ff", 3); },
+  crab(t) { const s = Math.sin(t * 9) * 4; for (const q of [-1, 1]) { line([[q * 18, -12], [q * 30, -4 + s * q * .4], [q * 33, 3]], INK, 5); tube([[q * 22, -22], [q * 31, -33 + s * q * .5]], "#ff6a4d", 5); oval(q * 32, -38 + s * q * .5, 8, 7, "#ff6a4d"); } oval(0, -17, 26, 17, "#ff6a4d"); for (const q of [-1, 1]) line([[q * 8, -30], [q * 8, -36]], INK, 4); eye(-8, -40, 5.5); eye(8, -40, 5.5); c.beginPath(); c.arc(0, -15, 7, .15 * Math.PI, .85 * Math.PI); ink(0, 3); },
+  ball(t, o) { c.save(); c.translate(0, -27); c.rotate(-o.spin || 0); oval(0, 0, 27, 27, "#fff"); ["#ff5d6c", "#ffd43b", "#42b7ff"].forEach((q, i) => { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 25, i * TAU / 3, i * TAU / 3 + TAU / 6); c.closePath(); ink(q, 2.5); }); oval(0, 0, 6, 6, "#fff", 2.5); c.restore(); },
+  mushroom() { mush(62, "#ff5d6c"); }, mushTwins() { c.save(); c.translate(-25, 0); c.scale(.82, .82); mush(58, "#b06bff"); c.restore(); c.save(); c.translate(24, 0); c.scale(.88, .88); mush(66, "#ff9440"); c.restore(); },
+  log() { box(-46, -40, 88, 42, 16, "#a8683f"); line([[-26, -28], [6, -28]], "#7f4a30", 3); line([[-34, -14], [14, -14]], "#7f4a30", 3); oval(35, -19, 14, 21, "#ffdca3"); oval(35, -19, 7, 11, 0, 2.5); oval(35, -19, 2, 3, INK, 0); c.beginPath(); c.arc(-24, -40, 9, Math.PI, 0); c.closePath(); ink("#8be04e", 3); },
+  stump() { poly([[-34, 3], [-24, -34], [24, -34], [34, 3]], "#a8683f"); oval(0, -35, 25, 9, "#ffdca3"); oval(0, -35, 12, 4, 0, 2.5); face(0, -14, .7); line([[17, -40], [22, -50]], INK, 4); oval(28, -51, 8, 4.500, "#8be04e", 3, -.5); },
+  snowman() { oval(0, -21, 27, 23, "#fff"); oval(0, -56, 19, 18, "#fff"); for (const y of [-27, -15]) oval(0, y, 3, 3, INK, 0); eye(-6, -60, 4); eye(7, -60, 4); poly([[2, -54], [-18, -50], [2, -47]], "#ff9440", 2.5); tube([[-13, -41], [13, -41]], "#ff5d6c", 5); box(-13, -83, 26, 14, 3, "#42b7ff", 3.5); line([[-19, -70], [19, -70]], INK, 5); },
+  ice() { gem(-22, 44, 14, "#8fdcff", "#e2f8ff"); gem(22, 48, 14, "#8fdcff", "#e2f8ff"); gem(0, 60, 16, "#bdeeff", "#fff"); }, gift() { box(-27, -36, 54, 39, 5, "#ff5d6c"); box(-5, -36, 10, 39, 0, "#ffd43b", 3); box(-31, -44, 62, 13, 4, "#ff7f8b"); for (const q of [-1, 1]) oval(q * 10, -50, 10, 6, "#ffd43b", 3, q * -.4); oval(0, -48, 4, 4, "#ffd43b", 3); },
+  crystal() { c.save(); c.shadowColor = "#ff9df0"; c.shadowBlur = 14; gem(-17, 42, 11, "#ff7fd0", "#ffd0f0"); gem(18, 50, 12, "#7d8bff", "#d3d9ff"); gem(0, 72, 15, "#b06bff", "#e6cfff"); c.restore(); }, crystalTwins() { c.save(); c.shadowColor = "#7df9ff"; c.shadowBlur = 14; gem(-34, 56, 15, "#37d6e8", "#cffbff"); gem(-8, 38, 10, "#7d8bff", "#d3d9ff"); gem(30, 60, 17, "#ff7fd0", "#ffd0f0"); c.restore(); }
+};
+/* things in the air: middle at 0,0 and looking left */
+const FLY = {
+  bird(t, o) { const [a, b, d] = o.col, f = Math.sin(t * 13); poly([[24, -4], [44, -12], [42, 6]], a); oval(0, 0, 28, 19, a); c.save(); c.beginPath(); c.ellipse(0, 0, 26, 17, 0, 0, TAU); c.clip(); oval(-2, 13, 24, 12, d, 0); c.restore(); poly([[-24, -5], [-46, 2], [-23, 8]], b, 3.5); poly([[-8, -18], [-2, -30], [3, -17]], b, 3); poly([[2, -18], [10, -27], [11, -14]], b, 3); eye(-13, -5, 6.5); c.beginPath(); c.moveTo(-6, 1); c.quadraticCurveTo(12, -34 * f - 4, 27, -20 * f); c.quadraticCurveTo(22, 8, -6, 1); ink(b); },
+  bee(t) { const f = Math.sin(t * 34) * 5; for (const [x, a] of [[-3, -.3], [11, .3]]) { c.globalAlpha = .85; oval(x, -21 + f * .5, 9, 15, "#dff6ff", 3, a); c.globalAlpha = 1; } poly([[24, -4], [38, 1], [24, 6]], "#5b3b6b", 3); oval(0, 0, 28, 19, "#ffd43b"); c.save(); c.beginPath(); c.ellipse(0, 0, 26, 17, 0, 0, TAU); c.clip(); for (const x of [3, 17]) box(x, -20, 7, 40, 0, INK, 0); c.restore(); eye(-14, -3, 6.500); c.beginPath(); c.arc(-14, 5, 5, .2 * Math.PI, .9 * Math.PI); ink(0, 2.500); line([[-16, -17], [-22, -28]], INK, 3); oval(-23, -29, 3, 3, "#ff6fa8", 2); },
+  bat(t) { const f = Math.sin(t * 11) * 14; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(q * 12, -4); c.quadraticCurveTo(q * 26, -26 - f, q * 46, -10 - f); c.quadraticCurveTo(q * 38, -4 - f * .4, q * 36, 6 - f * .3); c.quadraticCurveTo(q * 24, 0, q * 12, 8); c.closePath(); ink("#8f63e0"); } poly([[-14, -12], [-12, -28], [-1, -16]], "#a97bf5", 3.5); poly([[14, -12], [12, -28], [1, -16]], "#a97bf5", 3.5); oval(0, 0, 19, 18, "#a97bf5"); face(0, -3, .8); poly([[-4, 6], [-2, 11], [0, 6]], "#fff", 1.5); }
+};
+/* fruit and helpers */
+const FRUIT = [() => { oval(-5, 2, 9, 11, "#ff5d6c", 3); oval(6, 2, 9, 11, "#ff5d6c", 3); oval(0, 4, 8, 9, "#ff5d6c", 0); line([[0, -8], [4, -16]], "#2c9a4b", 4); oval(-7, -3, 3, 4, "#ffd0d5", 0); }, () => { c.beginPath(); c.arc(0, -6, 16, 0, Math.PI); c.closePath(); ink("#37b54a", 3); c.beginPath(); c.arc(0, -6, 11, 0, Math.PI); c.closePath(); ink("#ff5d6c", 0); for (const x of [-5, 0, 5]) oval(x, -1, 1.300, 2, INK, 0); }, () => { c.beginPath(); c.moveTo(-14, -8); c.quadraticCurveTo(-8, 14, 14, 6); c.quadraticCurveTo(-1, 3, -7, -11); c.closePath(); ink("#ffe03d", 3); }, () => { oval(0, 2, 12, 12, "#ff9f3f", 3); oval(-4, -2, 3, 4, "#ffe0b8", 0); oval(5, -12, 7, 3.5, "#4cc35a", 2.500, -.4); }];
+const HELP = {
+  bubble() { oval(0, 0, 22, 22, "rgba(140,225,255,.65)", 3.5); oval(-8, -9, 5, 7, "#fff", 0, .6); poly([[0, 13], [-9, 2], [-6, -6], [0, -2], [6, -6], [9, 2]], "#ff5d6c", 2.5); },
+  magnet() { oval(0, 0, 22, 22, "#fff3b0", 3.5); c.beginPath(); c.arc(0, 1, 10, 0, Math.PI); c.strokeStyle = INK; c.lineWidth = 11; c.lineCap = "butt"; c.stroke(); c.beginPath(); c.arc(0, 1, 10, 0, Math.PI); c.strokeStyle = "#ff5d6c"; c.lineWidth = 6; c.stroke(); for (const q of [-1, 1]) box(q * 10 - 5, -9, 10, 9, 1, "#dfe6f2", 2.5); },
+  rainbow() { oval(0, 0, 22, 22, "#7a5cff", 3.5); star(0, 0, 15, "#ffe03d"); }
+};
+function star(x, y, r, col, lw) { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .5 : r; c[i ? "lineTo" : "moveTo"](x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); ink(col, lw === undefined ? 3 : lw); }
+/* big things in the background */
+const DECOR = {
+  mesa() { c.beginPath(); c.moveTo(-90, 10); c.quadraticCurveTo(-70, -90, -58, -120); c.lineTo(44, -128); c.quadraticCurveTo(62, -80, 92, 10); ink("#e8794a", 0); c.beginPath(); c.moveTo(-64, -98); c.lineTo(50, -104); c.lineTo(58, -78); c.lineTo(-72, -72); ink("#ffa766", 0); }, bigCactus() { c.save(); c.scale(2, 2); line([[0, 4], [0, -62]], "#2f9c6b", 22); line([[0, -24], [-20, -28], [-20, -46]], "#2f9c6b", 10); line([[0, -18], [20, -22], [20, -40]], "#2f9c6b", 10); line([[-4, 0], [-4, -58]], "#57c78c", 3); c.restore(); },
+  palm() { line([[0, 6], [8, -60], [26, -118]], "#c48850", 14); for (const a of [-2.7, -2.1, -1.2, -.4, .25]) { c.save(); c.translate(26, -118); c.rotate(a); c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(36, -22, 76, 8); c.quadraticCurveTo(34, 2, 0, 0); ink("#27a866", 0); c.restore(); } oval(20, -112, 7, 7, "#8a5a34", 0); oval(33, -110, 7, 7, "#8a5a34", 0); }, sail() { poly([[-34, -14], [40, -14], [24, 6], [-22, 6]], "#ff6f61", 0); poly([[0, -20], [0, -92], [44, -20]], "#fff", 0); poly([[-6, -20], [-6, -76], [-34, -20]], "#ffd43b", 0); },
+  tree() { box(-10, -60, 20, 70, 4, "#8a5636", 0); for (const [x, y, r] of [[-26, -78, 30], [24, -80, 32], [0, -112, 36]]) oval(x, y, r, r, "#3fae5a", 0); oval(-8, -120, 15, 12, "#6fd07a", 0); oval(22, -90, 10, 8, "#6fd07a", 0); }, bigMush() { box(-17, -74, 34, 84, 12, "#ffeccb", 0); c.beginPath(); c.moveTo(-68, -66); c.bezierCurveTo(-64, -160, 64, -160, 68, -66); c.quadraticCurveTo(0, -48, -68, -66); ink("#ff7f8b", 0); oval(-26, -96, 13, 10, "#fff", 0); oval(18, -110, 11, 9, "#fff", 0); oval(40, -82, 8, 7, "#fff", 0); },
+  pine() { box(-8, -20, 16, 30, 3, "#8a6a5a", 0); for (const [y, w] of [[-14, 48], [-50, 38], [-84, 27]]) { poly([[-w, y], [0, y - 58], [w, y]], "#4aa6a0", 0); poly([[-w * .42, y - 34], [0, y - 58], [w * .42, y - 34]], "#fff", 0); } }, igloo() { c.beginPath(); c.arc(0, 4, 56, Math.PI, 0); ink("#d3e8ff", 0); c.beginPath(); c.arc(0, 4, 22, Math.PI, 0); ink("#5b86cf", 0); line([[-46, -26], [46, -26]], "#a9cbf2", 4); line([[-24, -26], [-28, -46]], "#a9cbf2", 4); line([[22, -26], [28, -46]], "#a9cbf2", 4); },
+  glowTree() { line([[0, 8], [0, -80]], "#5a3f9e", 14); for (const [x, y, r, q] of [[-24, -84, 26, "#ff7fd0"], [24, -88, 28, "#b06bff"], [0, -116, 30, "#7d8bff"]]) oval(x, y, r, r, q, 0); for (const [x, y] of [[-26, -88], [20, -98], [2, -124], [32, -78], [-8, -100]]) oval(x, y, 4, 4, "#fff6b0", 0); }, bigCrystal() { const G = (x, h, w, a, b) => { poly([[x - w, 6], [x - w, -h * .7], [x, -h], [x + w, -h * .64], [x + w, 6]], a, 0); poly([[x - w * .4, 0], [x - w * .4, -h * .66], [x, -h + 10], [x, 0]], b, 0); }; G(-32, 74, 18, "#37b9d8", "#a6f5ff"); G(30, 92, 20, "#b06bff", "#e2cbff"); G(0, 128, 24, "#ff7fd0", "#ffd2ef"); }
+};
+
+/* ---------------- sound and music ---------------- */
+let actx = null, out = null, beatT = 0, beat = 0, soundOn = store.get("sound") !== "off", musicOn = store.get("music") !== "off";
+function audio() { if (!soundOn) return null; try { if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); out = actx.createDynamicsCompressor(); const v = actx.createGain(); v.gain.value = .5; out.connect(v); v.connect(actx.destination); } if (actx.state === "suspended") actx.resume(); return actx; } catch (e) { return null; } }
+function tone(f, d, type, vol, at, to) { const a = audio(); if (!a) return; const t = at > 1e-9 && at >= a.currentTime ? at : a.currentTime, o = a.createOscillator(), v = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .012); v.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(v); v.connect(out); o.start(t); o.stop(t + d + .03); }
+const row = (list, gap, type, vol, len) => { const a = audio(); if (a) list.forEach((f, i) => tone(f, len || .16, type, vol, a.currentTime + .001 + i * gap)); };
+const sfx = { jump() { tone(300, .2, "triangle", .2, 0, 640); }, duck() { tone(330, .12, "triangle", .1, 0, 190); }, fruit(n) { tone([784, 880, 988, 1175, 1319][n % 5], .12, "triangle", .13); }, help() { row([523, 659, 784, 1046], .07, "triangle", .16); }, pop() { tone(700, .13, "sine", .2, 0, 200); }, bump() { tone(190, .26, "triangle", .3, 0, 70); }, crash() { tone(240, .14, "square", .05, 0, 120); tone(520, .16, "triangle", .14, 0, 260); }, over() { row([523, 440, 392, 294], .15, "triangle", .16, .24); }, best() { row([523, 659, 784, 1046, 1318], .11, "triangle", .16, .24); }, world() { row([587, 740, 880], .1, "triangle", .13); }, tap() { tone(560, .07, "triangle", .1); } };
+/* a small happy tune, made up by the game itself: every bar has a chord, and the melody wanders over its notes */
+const CHORDS = [[0, 4, 7], [9, 0, 4], [5, 9, 0], [7, 11, 2]], NOTE = n => 261.63 * Math.pow(2, n / 12); let tuneAt = 2;
+function music() { if (!musicOn || !soundOn || mode !== "run" || !actx || actx.state !== "running") { beatT = 0; return; } const now = actx.currentTime; if (!beatT || beatT < now - .3) beatT = now + .06; const step = .2;
+  while (beatT < now + .25) { const s = beat % 8, ch = CHORDS[Math.floor(beat / 8) % 4]; if (s === 0 || s === 5) tone(NOTE(ch[0] - 24), .24, "triangle", .13, beatT); if (s === 3 || s === 6) for (const n of ch) tone(NOTE(n - 12), .09, "triangle", .035, beatT); if (s % 2 === 0 || Math.random() < .3) { tuneAt = clamp(tuneAt + pick([-1, -1, 0, 1, 1]), 0, 5); tone(NOTE(ch[tuneAt % 3] + (tuneAt > 2 ? 12 : 0)), .15, "sine", .06, beatT); } beat++; beatT += step; } }
+function labels() { $("sndBtn").classList.toggle("off", !soundOn); $("sndBtn").setAttribute("aria-label", soundOn ? "Turn the sound off" : "Turn the sound on"); document.querySelectorAll("[data-music]").forEach(b => b.textContent = "Music: " + (musicOn ? "on" : "off")); }
+$("sndBtn").onclick = e => { soundOn = !soundOn; store.set("sound", soundOn ? "on" : "off"); if (!soundOn && actx) actx.suspend(); labels(); sfx.tap(); e.currentTarget.blur(); };
+document.querySelectorAll("[data-music]").forEach(b => b.onclick = () => { musicOn = !musicOn; store.set("music", musicOn ? "on" : "off"); labels(); sfx.tap(); });
+
+/* ---------------- the game ---------------- */
+let W = 960, H = 540, S = 1, GY = 430, X0 = 150, mode = "menu", level = clamp(+(store.get("level") || 0) | 0, 0, 2), who = clamp(+(store.get("dino") || 0) | 0, 0, 5), total = +(store.get("fruit") || 0) || 0;
+const GRAV = 2200, JUMP = 900, STAND = 80, LOW = 46, METRE = 50, WORLD_LEN = 420;                             // one world lasts 420 metres
+let me, things, fruit, helps, bits, decor, clouds, tufts, run, touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+const best = () => +(store.get("best" + level) || 0) || 0;
+function fit() { const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2), a = w / h; if (a >= 1.15) { H = 540; W = clamp(H * a, 640, 1250); if (H * a > 1250) H = 1250 / a; } else { W = 700; H = W / a; } S = w / W; cv.width = w * d; cv.height = h * d; g.setTransform(S * d, 0, 0, S * d, 0, 0); GY = a >= 1.15 ? H - 112 : H - Math.max(150, Math.min(H * .33, 440)); X0 = a >= 1.15 ? Math.min(170, W * .17) : 100; }
+function fresh() {
+  me = { y: 0, vy: 0, duck: 0, want: false, buf: 0, t: 0, safe: 0, bubble: false, hurt: 0, happy: 0 }; things = []; fruit = []; helps = []; bits = [];
+  run = { x: 0, v: LEVELS[level].v0, hearts: LEVELS[level].hearts, fruit: 0, next: 620, helpAt: 1900, world: 0, blend: 1, from: 0, magnet: 0, rainbow: 0, time: 0, mile: 500, shake: 0 };
+}
+function scenery() { decor = []; clouds = []; tufts = []; for (let x = 40; x < 1500; x += rand(150, 270)) decor.push({ x, k: pick(WORLDS[run.world].decor), s: rand(.75, 1.1), l: Math.random() < .45 ? 0 : 1 }); for (let i = 0; i < 6; i++) clouds.push({ x: rand(0, 1400), y: rand(.08, .6), s: rand(.6, 1.25) }); for (let i = 0; i < 26; i++) tufts.push({ x: rand(0, 1500), y: rand(26, 1), k: Math.floor(rand(0, 4)), s: rand(.7, 1.2) }); }
+const metres = () => Math.floor(run.x / METRE);
+function hardness() { return clamp(run.time / 110, 0, 1); }
+function onGround() { return me.y >= 0; }
+
+/* what comes next. There is always enough room to land before the next jump. */
+function spawn() {
+  const w = WORLDS[run.world], d = hardness(), L = LEVELS[level], x = run.x + W - X0 + 90, m = metres(); let end = 60;
+  const add = (kind, dx) => { const s = SIZE[kind], o = { kind, x: x + dx, w: s[0], h: s[1], t: rand(0, 9), v: kind === "ball" ? 50 : 0, spin: 0 }; things.push(o); return o; };
+  const arc = X => { const span = run.v * .8; for (let i = -2; i <= 2; i++) { const q = i * .19; fruit.push({ x: X + span * q, y: -34 - 158 * (1 - 4 * q * q), k: run.fk = (run.fk || 0) }); } };
+  const chance = Math.random(), birds = m > 60 ? .34 * L.birds : 0; if (Math.random() < .5) run.fk = Math.floor(rand(0, 4));
+  if (chance < birds) {                                                                                          // something in the air
+    const high = Math.random(), y = high < .6 ? -86 : high < .82 ? -34 : -150, kind = pick(w.fly); things.push({ kind, fly: true, x, w: 27, h: 32, y, t: rand(0, 9), col: w.bird, v: 40 * d, wave: y === -150 ? 10 : 0 });
+    if (y === -86) for (let i = -2; i <= 2; i++) fruit.push({ x: x + i * 38, y: -18, k: run.fk }); if (y === -34) arc(x);
+  } else {
+    let kinds = w.things; if (run.v < 380) kinds = kinds.filter(k => !SIZE[k][2]); const k = pick(kinds); add(k, 0); if (Math.random() < .6) arc(x);
+    if (d > .3 && run.v > 430 && !SIZE[k][2] && Math.random() < .28) { const k2 = pick(kinds.filter(q => SIZE[q][0] < 34 && SIZE[q][1] < 65 && q !== "ball")); if (k2 && k !== "ball") { add(k2, SIZE[k][0] + SIZE[k2][0] + 4); end += 70; } }
+  }
+  const gap = run.v * (L.gap - .16 * d + Math.random() * .75) + end; if (gap > run.v * 1.45 && Math.random() < .6) { const n = 4, x2 = x + gap * .5 - n * 19; for (let i = 0; i < n; i++) fruit.push({ x: x2 + i * 38, y: -26, k: run.fk }); }
+  run.next = run.x + gap;
+  if (run.x > run.helpAt) { helps.push({ x: x + gap * .5, y: -96, k: pick(me.bubble ? ["magnet", "rainbow"] : ["bubble", "magnet", "rainbow"]), t: 0 }); run.helpAt = run.x + rand(4200, 6500); }
+}
+function puff(x, y, cols, n, pow) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(.3, 1) * pow; bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - pow * .4, r: rand(4, 10), life: rand(.4, .9), col: pick(cols), star: Math.random() < .4, a: rand(0, 6) }); } }
+let toastT = 0; function toast(s) { const e = $("toast"); e.textContent = s; e.classList.remove("go"); void e.offsetWidth; e.classList.add("go"); }
+function jump() { me.buf = .13; }
+function step(dt) {
+  const L = LEVELS[level]; run.time += dt; run.v = lerp(L.v0, L.v1, Math.pow(hardness(), .8)); const v = run.v * (run.rainbow > 0 ? 1.25 : 1), dx = v * dt; run.x += dx; me.t += dt * (run.rainbow > 0 ? 24 : 11 + run.v / 60);
+  // Tango
+  me.buf -= dt; if (me.buf > 0 && onGround()) { me.buf = 0; me.vy = -JUMP; me.y = -.01; sfx.jump(); puff(run.x - 10, 0, ["#fff", "#ffe9b8"], 5, 90); }
+  if (!onGround()) { me.vy += GRAV * (me.want && me.vy > -500 ? 2.6 : 1) * dt; me.y += me.vy * dt; if (me.y >= 0) { me.y = 0; me.vy = 0; puff(run.x, 0, ["#fff", "#ffe9b8"], 5, 80); } }
+  me.duck += ((me.want && onGround() ? 1 : 0) - me.duck) * Math.min(1, dt * 26); me.safe -= dt; me.hurt -= dt; me.happy -= dt; run.magnet -= dt; run.rainbow -= dt; run.shake *= Math.exp(-dt * 9);
+  if (run.x > run.next) spawn();
+  // worlds
+  const wi = Math.floor(metres() / WORLD_LEN) % WORLDS.length; if (wi !== run.world) { run.from = run.world; run.world = wi; run.blend = 0; toast(WORLDS[wi].name + "!"); sfx.world(); } run.blend = Math.min(1, run.blend + dt / 2.2);
+  if (metres() >= run.mile) { toast(run.mile + " m! " + pick(["Wow!", "Super!", "Go, go!", "Amazing!"])); me.happy = 1.5; run.mile += 500; }
+  // bumping into things
+  const low = me.want && onGround(), top = me.y - (low ? LOW : STAND), hit = (x, w, a, b) => Math.abs(x - run.x - 6) < w + 29 && a < me.y - 4 && b > top;
+  for (const o of things) { o.t += dt; if (o.gone) continue; if (o.v) { o.x -= o.v * dt; o.spin += (o.v + v * .3) * dt / 27; } const y = o.fly ? o.y + (o.wave ? Math.sin(o.t * 3) * o.wave : 0) : 0, a = o.fly ? y - 13 : -o.h + 7, b = o.fly ? y + 13 : 0;
+    if (!hit(o.x, o.w - 8, a, b)) continue;
+    if (run.rainbow > 0) { o.gone = true; sfx.crash(); puff(o.x, a + 10, ["#ff5d5d", "#ffe94a", "#5ad65f", "#42b7ff", "#b06bff"], 16, 330); run.shake = 5; continue; }
+    if (me.safe > 0) continue;
+    if (me.bubble) { me.bubble = false; me.safe = 1.3; o.gone = true; sfx.pop(); puff(run.x, me.y - 40, ["#9be8ff", "#fff"], 16, 260); continue; }
+    run.hearts--; run.shake = 12; me.hurt = .9; me.safe = 1.9; o.gone = true; sfx.bump(); puff(o.x, a + 14, ["#fff", "#ffd43b", "#ff9440"], 14, 280); if (run.hearts <= 0) return finish(); }
+  for (const f of fruit) { if (f.got) continue; if (run.magnet > 0 || run.rainbow > 0) { const X = run.x + 10 - f.x, Y = me.y - 42 - f.y, q = Math.hypot(X, Y); if (q < 260) { f.x += X / q * 760 * dt; f.y += Y / q * 760 * dt; } } if (Math.abs(f.x - run.x - 8) < 48 && f.y > me.y - STAND - 22 + (low ? 34 : 0) && f.y < me.y + 12) { f.got = true; run.fruit++; sfx.fruit(run.fruit); bits.push({ x: f.x, y: f.y, vx: 0, vy: -90, r: 9, life: .45, col: "#fff6b0", star: true, a: 0 }); } }
+  for (const h of helps) { h.t += dt; if (h.got || Math.abs(h.x - run.x - 6) > 52 || h.y + 24 < me.y - STAND || h.y - 24 > me.y) continue; h.got = true; sfx.help(); me.happy = 1.2; puff(h.x, h.y, ["#fff", "#ffe94a", "#ff6fa8"], 14, 240); if (h.k === "bubble") { me.bubble = true; toast("Bubble shield!"); } if (h.k === "magnet") { run.magnet = 8; run.big = 8; toast("Fruit magnet!"); } if (h.k === "rainbow") { run.rainbow = 5.5; run.big = 5.5; me.safe = 7; toast("Rainbow power!"); } }
+  const gone = run.x - X0 - 160; things = things.filter(o => o.x > gone && !o.gone); fruit = fruit.filter(o => o.x > gone && !o.got); helps = helps.filter(o => o.x > gone && !o.got);
+  if (run.rainbow > 0 && Math.random() < .5) bits.push({ x: run.x - 50, y: me.y - rand(10, 60), vx: -60, vy: rand(-30, 30), r: rand(4, 8), life: .5, col: pick(["#ff5d5d", "#ffb52e", "#ffe94a", "#5ad65f", "#42b7ff", "#b06bff"]), star: true, a: 0 });
+  scroll(dx);
+}
+function scroll(dx) { for (const d of decor) d.x -= dx * (d.l ? .5 : .26); for (const k of clouds) k.x -= dx * .05 + .06; for (const t of tufts) t.x -= dx; const w = WORLDS[run.world];
+  decor = decor.filter(d => d.x > -190); let far = Math.max(0, ...decor.map(d => d.x)); if (far < 1400) decor.push({ x: far + rand(150, 270), k: pick(w.decor), s: rand(.75, 1.1), l: Math.random() < .45 ? 0 : 1 }); for (const k of clouds) if (k.x < -160) { k.x = 1420; k.y = rand(.08, .6); } for (const t of tufts) if (t.x < -40) { t.x += 1540; t.y = rand(26, 1); } }
+function moveBits(dt) { for (const b of bits) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 620 * dt; b.a += dt * 6; } bits = bits.filter(b => b.life > 0); }
+
+/* ---------------- the picture ---------------- */
+function hills(col, base, amp, sp, seed) { c.beginPath(); c.moveTo(-5, H); for (let x = -5; x <= W + 24; x += 24) { const X = (x + run.x * sp) / 1; c.lineTo(x, base - amp * (.55 + .45 * Math.sin(X * .0052 + seed)) - amp * .28 * Math.sin(X * .0131 + seed * 2)); } c.lineTo(W + 24, H); c.closePath(); c.fillStyle = col; c.fill(); }
+function draw(now) {
+  c = g; const w = WORLDS[run.world], f = WORLDS[run.from], k = run.blend, m = q => (k < 1 ? mix(f[q], w[q], k) : w[q]); g.save(); if (run.shake > .4) g.translate(rand(-1, 1) * run.shake, rand(-1, 1) * run.shake);
+  const sky = g.createLinearGradient(0, 0, 0, GY); sky.addColorStop(0, k < 1 ? mix(f.sky[0], w.sky[0], k) : w.sky[0]); sky.addColorStop(1, k < 1 ? mix(f.sky[1], w.sky[1], k) : w.sky[1]); g.fillStyle = sky; g.fillRect(-20, -20, W + 40, H + 40);
+  const day = lerp(f.sun, w.sun, k), sx = W * .8, sy = Math.max(125, GY * .27);
+  if (day < .5) { g.globalAlpha = 1 - day * 2; for (let i = 0; i < 40; i++) { const r = 1.3 + (i % 3) + Math.sin(now * 2 + i) * .6; oval((i * 173.3) % W, (i * 97.7) % (GY * .72), Math.max(.5, r), Math.max(.5, r), "#fff", 0); } oval(sx, sy, 40, 40, "#fff3c4", 0); oval(sx - 12, sy - 8, 8, 8, "#f2dca0", 0); oval(sx + 14, sy + 13, 6, 6, "#f2dca0", 0); g.globalAlpha = 1; }
+  if (day > 0) { g.globalAlpha = clamp(day * 1.6, 0, 1); g.save(); g.translate(sx, sy); g.rotate(now * .15); for (let i = 0; i < 12; i++) { g.rotate(TAU / 12); poly([[-9, -48], [9, -48], [0, -68]], "#ffd43b", 0); } g.restore(); oval(sx, sy, 42, 42, "#ffe45c", 0); eye(sx - 13, sy - 5, 5.5, 1); eye(sx + 13, sy - 5, 5.5, 1); c.beginPath(); c.arc(sx, sy + 4, 14, .15 * Math.PI, .85 * Math.PI); ink(0, 3.5); oval(sx - 25, sy + 7, 6, 4, "rgba(255,110,90,.55)", 0); oval(sx + 25, sy + 7, 6, 4, "rgba(255,110,90,.55)", 0); g.globalAlpha = 1; }
+  g.globalAlpha = .55 + .4 * day; for (const q of clouds) { g.save(); g.translate(q.x, q.y * GY * .62 + 20); g.scale(q.s, q.s); for (const [x, y, r] of [[-34, 6, 20], [0, -6, 29], [32, 5, 22]]) oval(x, y, r, r * .8, "#fff", 0); box(-52, 4, 104, 18, 9, "#fff", 0); g.restore(); } g.globalAlpha = 1;
+  const tall = clamp(GY / 430, 1, 1.7); hills(m("far"), GY - 60, 95 * tall, .13, 1); for (const l of [0, 1]) { if (l) hills(m("near"), GY - 6, 55 * tall, .3, 4); for (const d of decor) if (d.l === l) { g.save(); g.translate(d.x, GY - (l ? 2 : 34)); const s = d.s * (l ? 1 : .7) * tall; g.scale(s, s); if (!l) g.globalAlpha = .8; DECOR[d.k](); g.restore(); } }
+  // the ground
+  g.fillStyle = m("soil"); g.fillRect(-20, GY + 8, W + 40, H); g.fillStyle = m("deep"); g.beginPath(); g.moveTo(-20, H + 20); for (let x = -20; x <= W + 40; x += 20) g.lineTo(x, GY + 66 + Math.sin((x + run.x) * .021) * 9); g.lineTo(W + 40, H + 20); g.fill();
+  for (const t of tufts) { const y = GY + 40 + (t.y - 1) * Math.max(3, (H - GY - 60) / 26); g.save(); g.translate(t.x, y); g.scale(t.s, t.s); g.globalAlpha = .55; if (t.k === 0) oval(0, 0, 9, 6, m("edge"), 0); else if (t.k === 1) oval(0, 0, 5, 4, m("top"), 0); else if (t.k === 2) { line([[-9, 0], [9, 0]], m("edge"), 5); for (const q of [-1, 1]) { oval(q * 10, -3, 4, 4, m("edge"), 0); oval(q * 10, 3, 4, 4, m("edge"), 0); } } else { g.strokeStyle = m("top"); g.lineWidth = 3.5; g.beginPath(); g.arc(0, 0, 8, 0, 5); g.stroke(); g.beginPath(); g.arc(0, 0, 3, 1, 6); g.stroke(); } g.restore(); }
+  g.fillStyle = m("top"); g.beginPath(); g.moveTo(-20, GY - 3); g.lineTo(W + 40, GY - 3); const o = run.x % 44; for (let x = W + 44; x > -60; x -= 44) g.quadraticCurveTo(x - o + 22, GY + 34, x - o, GY + 16); g.closePath(); g.fill(); g.fillStyle = m("edge"); g.fillRect(-20, GY - 4, W + 40, 6);
+  // things, fruit, Tango
+  const at = (x, y, fn) => { const X = x - run.x + X0; if (X < -140 || X > W + 140) return; g.save(); g.translate(X, GY + y); fn(); g.restore(); }, shadow = (x, r, y) => at(x, 3, () => { const q = clamp(1 + y / 260, .3, 1); oval(0, 0, r * q, 6 * q, "rgba(59,31,71,.22)", 0); });
+  for (const q of things) { shadow(q.x, q.w, q.fly ? q.y : 0); at(q.x, q.fly ? q.y + (q.wave ? Math.sin(q.t * 3) * q.wave : Math.sin(q.t * 5) * 3) : 0, () => q.fly ? FLY[q.kind](q.t, q) : DRAW[q.kind](q.t, q)); }
+  for (const q of fruit) at(q.x, q.y + Math.sin(now * 5 + q.x * .02) * 3, () => FRUIT[q.k]());
+  for (const q of helps) at(q.x, q.y + Math.sin(q.t * 4) * 7, () => { g.globalAlpha = .35; oval(0, 0, 32 + Math.sin(q.t * 6) * 3, 32 + Math.sin(q.t * 6) * 3, "#fff", 0); g.globalAlpha = 1; HELP[q.k](); });
+  if (mode !== "menu") { const p = DINOS[who]; shadow(run.x, 46, me.y);
+    if (run.rainbow > 0) ["#ff5d5d", "#ffb52e", "#ffe94a", "#5ad65f", "#42b7ff", "#b06bff"].forEach((q, i) => { g.beginPath(); for (let x = -10; x <= X0 + 10; x += 12) g.lineTo(x, GY + me.y * Math.pow(x / X0, 2) - 64 + i * 9 + Math.sin(now * 13 + x * .035) * 5); g.strokeStyle = q; g.lineWidth = 10; g.lineCap = "round"; g.stroke(); });
+    if (!(me.safe > 0 && run.rainbow <= 0 && me.hurt < .75 && mode === "run" && Math.sin(now * 32) > .25)) at(run.x, me.y, () => { if (!onGround()) { g.translate(0, -36); g.rotate(clamp(me.vy / 5200, -.16, .16)); g.translate(0, 36); } dino(p, { t: me.t, air: !onGround(), duck: me.duck, hurt: me.hurt > 0 || mode === "over", blink: Math.sin(now * 1.7) > .985, happy: me.happy > 0 }); if (me.bubble) { oval(6, -42, 68, 60, "rgba(150,230,255,.28)", 0); g.beginPath(); g.ellipse(6, -42, 68, 60, 0, 0, TAU); g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 4; g.stroke(); oval(-24, -76, 9, 14, "rgba(255,255,255,.8)", 0, .8); } if (run.magnet > 0) { g.globalAlpha = .4 + .3 * Math.sin(now * 14); g.beginPath(); g.arc(8, -42, 74, -.7, .7); g.strokeStyle = "#ff5d6c"; g.lineWidth = 5; g.stroke(); g.globalAlpha = 1; } });
+    if (mode === "over") for (let i = 0; i < 4; i++) { const a = now * 4 + i * TAU / 4; at(run.x + 40 + Math.cos(a) * 36, me.y - 112 + Math.sin(a) * 9, () => star(0, 0, 9, "#ffe03d", 2.5)); } }
+  for (const b of bits) at(b.x, b.y, () => { g.globalAlpha = clamp(b.life * 3, 0, 1); g.rotate(b.a); b.star ? star(0, 0, b.r * 1.2, b.col, 2) : oval(0, 0, b.r, b.r, b.col, 2); });
+  if (mode === "menu") { g.save(); g.translate(W * .135, GY); if (W > 900) { const z = Math.min(1.5, W / 800); g.scale(z, z); dino(DINOS[who], { t: now * 13, blink: Math.sin(now * 1.7) > .985, happy: 1 }); } g.restore(); }
+  g.restore();
+}
+let last = performance.now(), acc = 0;
+function loop(n) { requestAnimationFrame(loop); const dt = clamp((n - last) / 1000, 0, .1); last = n; if (mode === "run") { acc += dt; while (acc >= 1 / 120 && mode === "run") { step(1 / 120); acc -= 1 / 120; } hud(); music(); } else if (mode === "menu") { run.x += dt * 150; scroll(dt * 150); } if (mode !== "pause") moveBits(dt); if (mode === "over") { me.y = Math.min(0, me.y + dt * 500); run.shake *= Math.exp(-dt * 9); } draw(n / 1000); }
+
+/* ---------------- screens and buttons ---------------- */
+const HEART = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C3 14 2 10.500 3.500 7 5.500 3.500 10 4 12 7.500 14 4 18.500 3.500 20.500 7 22 10.500 21 14 12 21z" fill="${on ? "#ff4d6a" : "#e6d9e3"}" stroke="#3b1f47" stroke-width="2.200"/></svg>`;
+let shown = ""; function hud() { const s = [run.hearts, run.fruit, metres()].join(); if (s !== shown) { const h = shown.split(",")[0]; if (h !== String(run.hearts)) $("hearts").innerHTML = Array.from({ length: LEVELS[level].hearts }, (_, i) => HEART(i < run.hearts)).join(""); shown = s; $("fruitN").textContent = run.fruit; $("metres").textContent = metres() + " m"; } const p = Math.max(run.rainbow, run.magnet); $("power").hidden = p <= 0; if (p > 0) $("power").firstElementChild.style.transform = `scaleX(${clamp(p / run.big, 0, 1)})`; }
+function show(id) { for (const s of ["menu", "pause", "over"]) $(s).hidden = s !== id; $("hud").hidden = id === "menu"; $("pauseBtn").hidden = !!id; $("duckBtn").hidden = $("jumpBtn").hidden = !!id || !touch; if (id) $("power").hidden = true; }
+function begin() { audio(); sfx.tap(); fresh(); scenery(); shown = ""; mode = "run"; acc = 0; show(""); hud(); toast(WORLDS[0].name + "!"); if (document.activeElement) document.activeElement.blur(); if (window.parent !== window) try { document.body.scrollIntoView({ block: "end", behavior: "smooth" }); } catch (e) {} }
+function finish() { mode = "over"; run.hearts = 0; hud(); const m = metres(), old = best(), before = total, record = m > old; total += run.fruit; store.set("fruit", total); if (record) store.set("best" + level, m); const got = DINOS.filter(d => d.need > before && d.need <= total).pop(), next = DINOS.find(d => d.need > total);
+  (record || got ? sfx.best : sfx.over)(); $("overT").textContent = got ? "You unlocked " + got.name + "!" : record ? "New record!" : pick(["Ouch!", "Oops!", "Bonk!"]); $("overP").textContent = got ? "Find " + got.name + " in the menu." : next ? (next.need - total) + " more fruit to unlock " + next.name : "You have every dinosaur!"; $("sM").textContent = m + " m"; $("sF").textContent = run.fruit; $("sB").textContent = Math.max(m, old) + " m"; fpReport("dinorun", record ? "win" : "lose", m);
+  const r = run; setTimeout(() => { if (mode === "over" && run === r) { show("over"); $("againBtn").focus({ preventScroll: true }); } }, 900); show("none"); $("duckBtn").hidden = $("jumpBtn").hidden = $("pauseBtn").hidden = true; }
+function menu() { mode = "menu"; fresh(); scenery(); show("menu"); cards(); }
+function pause() { if (mode !== "run") return; mode = "pause"; me.want = false; show("pause"); } function resume() { if (mode !== "pause") return; mode = "run"; acc = 0; show(""); audio(); }
+function cards() { document.querySelectorAll("#levels button").forEach(b => { const on = +b.dataset.l === level; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); $("dinos").replaceChildren(...DINOS.map((d, i) => { const b = document.createElement("button"), k = document.createElement("canvas"), open = total >= d.need; b.type = "button"; b.className = (i === who ? "on " : "") + (open ? "" : "lock"); b.setAttribute("aria-label", d.name + (open ? "" : ", locked")); b.setAttribute("aria-pressed", i === who); k.width = k.height = 150; c = k.getContext("2d"); c.translate(70, 122); c.scale(.92, .92); dino(d, { t: .6 }); c = g; b.append(k); b.onclick = () => { sfx.tap(); if (!open) { $("who").textContent = `${d.name} needs ${d.need} fruit. You have ${total}.`; return; } who = i; store.set("dino", i); cards(); }; return b; }));
+  $("who").textContent = `${DINOS[who].name} · ${total} fruit collected${best() ? " · best " + best() + " m" : ""}`; $("how").textContent = touch ? "Tap to jump. Hold Duck to go under birds." : "Space or ↑ to jump, hold ↓ to duck."; }
+document.querySelectorAll("#levels button").forEach(b => b.onclick = () => { level = +b.dataset.l; store.set("level", level); sfx.tap(); cards(); });
+if (total < DINOS[who].need) who = 0;
+$("play").onclick = $("againBtn").onclick = begin; $("resume").onclick = resume; $("pauseBtn").onclick = pause; document.querySelectorAll("[data-menu]").forEach(b => b.onclick = () => { sfx.tap(); menu(); });
+fpGuardArrow(() => false, "", () => {});
+const duck = on => { if (on && !me.want && mode === "run") sfx.duck(); me.want = on; };
+addEventListener("keydown", e => { const k = e.key; if (mode === "run") { if (k === " " || k === "ArrowUp" || k.toLowerCase() === "w") { e.preventDefault(); if (!e.repeat) jump(); } else if (k === "ArrowDown" || k.toLowerCase() === "s") { e.preventDefault(); duck(true); } else if (k === "Escape" || k.toLowerCase() === "p") pause(); } else if (mode === "pause" && (k === "Escape" || k.toLowerCase() === "p")) resume(); });
+addEventListener("keyup", e => { if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") duck(false); });
+function press(el, down, up) { el.addEventListener("pointerdown", e => { e.preventDefault(); el.classList.add("on"); try { el.setPointerCapture(e.pointerId); } catch (x) {} down(); }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(n, () => { el.classList.remove("on"); if (up) up(); }); }
+press($("jumpBtn"), () => { if (mode === "run") jump(); }); press($("duckBtn"), () => duck(true), () => duck(false));
+/* tap anywhere to jump, slide your finger down to duck */
+let down = null; cv.addEventListener("pointerdown", e => { if (mode !== "run") return; e.preventDefault(); if (e.pointerType !== "mouse" && !touch) { touch = true; show(""); } if (e.button === 2) return; down = { y: e.clientY, id: e.pointerId }; jump(); }); cv.addEventListener("pointermove", e => { if (down && e.pointerId === down.id && e.clientY - down.y > 34) { me.buf = 0; duck(true); } }); for (const n of ["pointerup", "pointercancel"]) addEventListener(n, e => { if (down && e.pointerId === down.id) { down = null; duck(false); } });
+addEventListener("contextmenu", e => e.preventDefault()); addEventListener("blur", () => { if (mode === "run") pause(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); if (actx) actx.suspend(); } else if (actx && soundOn) actx.resume(); }); addEventListener("resize", fit);
+fit(); labels(); menu(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
