@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<title>Gobbletown: Monster Kitchen</title>
+<style>
+  :root { --ink:#33203f; --paper:#fff6e2; --tomato:#cf3420; --sun:#ffc533; --leaf:#1c7d4d; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { color: var(--ink); background: #2f6f74; font-family: ui-rounded, "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+  button, input { font: inherit; color: inherit; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; }
+  .rb { position: fixed; z-index: 60; top: max(10px, env(safe-area-inset-top)); width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; padding: 0; border-radius: 50%; color: #fff; background: rgba(51,32,63,.88); border: 2px solid rgba(255,255,255,.6); text-decoration: none; cursor: pointer; }
+  .rb svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; } .rb:active { transform: scale(.94); }
+  .home-btn { left: max(10px, env(safe-area-inset-left)); } #sndBtn { right: max(10px, env(safe-area-inset-right)); } #pauseBtn { right: calc(max(10px, env(safe-area-inset-right)) + 52px); }
+  #sndBtn.off .on, #sndBtn:not(.off) .no { display: none; }
+  #hud { position: fixed; z-index: 10; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; display: flex; justify-content: center; gap: 7px; pointer-events: none; }
+  #hud div { display: flex; align-items: center; gap: 5px; height: 40px; padding: 0 12px; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; } #hud svg { width: 20px; height: 20px; }
+  @media (max-width: 640px) { #hud { top: calc(max(10px, env(safe-area-inset-top)) + 50px); } #hud div { height: 34px; font-size: 15px; } }
+  #toast { position: fixed; z-index: 9; top: 40%; left: 10px; right: 10px; text-align: center; font-size: clamp(26px, 7vw, 48px); font-weight: 900; color: #fff; pointer-events: none; opacity: 0; text-shadow: 0 3px 0 var(--ink), 0 -2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 2px 4px 0 var(--ink), -2px 4px 0 var(--ink); }
+  #toast.go { animation: toast 1.7s both; } @keyframes toast { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.1); } 22%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 60px 14px max(18px, env(safe-area-inset-bottom)); } .screen.dim { background: rgba(38,22,48,.5); }
+  .screen > * { flex: none; } .screen::before, .screen::after { content: ""; margin: auto; }
+  h1 { margin: 0 0 12px; text-align: center; font-size: clamp(32px, 9.5vw, 58px); line-height: .98; font-weight: 900; color: #fff; text-shadow: 0 3px 0 var(--ink), 0 -3px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink), 2px 5px 0 var(--ink), -2px 5px 0 var(--ink); } h1 b { display: block; font-size: .56em; font-weight: 900; color: var(--sun); }
+  .card { width: min(100%, 420px); padding: 16px; background: var(--paper); border: 4px solid var(--ink); border-radius: 22px; box-shadow: 0 7px 0 var(--ink); text-align: center; } .card h2 { margin: 0 0 8px; font-size: 25px; line-height: 1.1; } .card p { margin: 0 0 8px; font-size: 15px; font-weight: 700; line-height: 1.35; }
+  .btn { display: block; width: 100%; min-height: 52px; margin-top: 10px; padding: 7px 12px; font-size: 18px; font-weight: 900; color: #fff; background: var(--tomato); border: 3px solid var(--ink); border-radius: 15px; box-shadow: 0 5px 0 var(--ink); cursor: pointer; } .btn small { display: block; font-size: 13px; font-weight: 700; } .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); } .btn.leaf { background: var(--leaf); } .btn.blue { background: #1f62b8; } .btn.plain { min-height: 46px; font-size: 16px; color: var(--ink); background: #fff; } .btn:disabled { opacity: .55; cursor: default; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
+  #days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } #days button { min-height: 52px; padding: 2px; font-size: 19px; font-weight: 900; line-height: 1.05; background: #fff; border: 3px solid var(--ink); border-radius: 13px; cursor: pointer; } #days small { display: block; font-size: 12px; letter-spacing: 0; white-space: nowrap; color: #a35f00; } #days button:disabled { background: #e5dccb; color: #7d7080; cursor: default; } #days .next { background: var(--sun); }
+  .good { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 7px 8px 7px 12px; text-align: left; background: #fff; border: 3px solid var(--ink); border-radius: 14px; } .good div { flex: 1; min-width: 0; font-size: 13px; } .good b { display: block; font-size: 16px; } .good button { flex: none; min-width: 84px; min-height: 44px; font-weight: 900; color: #fff; background: var(--leaf); border: 3px solid var(--ink); border-radius: 12px; cursor: pointer; } .good button:disabled { color: var(--ink); background: #e5dccb; cursor: default; }
+  .lab { display: block; margin: 12px 0 5px; font-size: 14px; font-weight: 800; text-align: left; } input[type=text] { width: 100%; min-height: 46px; padding: 8px 14px; font-size: 17px; font-weight: 700; border: 3px solid var(--ink); border-radius: 13px; background: #fff; user-select: text; -webkit-user-select: text; }
+  .code { font-size: clamp(32px, 11vw, 42px); font-weight: 900; letter-spacing: 8px; text-indent: 8px; user-select: all; -webkit-user-select: all; } .link { font-size: 13px !important; word-break: break-all; user-select: all; -webkit-user-select: all; } .msg { min-height: 20px; margin: 10px 0 0 !important; }
+  #stars { font-size: 44px; line-height: 1; letter-spacing: 4px; color: #e09a00; } #stars i { font-style: normal; color: #d9ccb8; }
+  @media (max-height: 520px) { .screen { padding-top: 12px; } h1 { font-size: 28px; margin-bottom: 8px; } h1 b { display: inline; font-size: 1em; } .card { width: min(100%, 540px); padding: 10px 14px; } .btn { min-height: 44px; margin-top: 7px; } }
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="The kitchen"></canvas>
+<a class="rb home-btn" href="https://funfullplay.com/" target="_top" aria-label="Back to the home page" title="Back to the home page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg></a>
+<button class="rb" id="pauseBtn" type="button" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 6v12M15.500 6v12" stroke-width="4"/></svg></button>
+<button class="rb" id="sndBtn" type="button" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/><path class="on" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/><path class="no" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+<div id="hud" hidden><div id="hearts" aria-label="Hearts"></div><div aria-label="Coins"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500" fill="#ffc533" stroke="#33203f" stroke-width="2.400"/><path d="M12 7v10" stroke="#a35f00" stroke-width="3" stroke-linecap="round"/></svg><span id="coinN">0</span></div><div><span id="leftN"></span></div></div>
+<div id="toast" role="status"></div>
+
+<div class="screen" id="menu"><h1><b>Gobbletown</b>Monster Kitchen</h1><div class="card">
+  <button class="btn" id="mStory" type="button">Open the kitchen<small id="mDay"></small></button>
+  <button class="btn leaf" id="mCoop" type="button">Cook with a friend online<small>Each of you has half of the food</small></button>
+  <button class="btn blue" id="mRush" type="button">Midnight Rush<small id="mBest"></small></button>
+  <div class="row"><button class="btn plain" id="mShop" type="button">Shop</button><button class="btn plain" data-music type="button"></button></div></div></div>
+<div class="screen dim" id="story" hidden><div class="card"><h2>Choose a day</h2><div id="days"></div><button class="btn plain" data-home type="button">Back</button></div></div>
+<div class="screen dim" id="intro" hidden><div class="card"><h2 id="inT"></h2><canvas id="inPic" width="560" height="210" style="width:280px;height:105px"></canvas><p id="inP"></p><button class="btn" id="inGo" type="button">Open the doors!</button><button class="btn plain" data-home type="button">Menu</button></div></div>
+<div class="screen dim" id="shop" hidden><div class="card"><h2>Kitchen shop</h2><p id="purse"></p><div id="goods"></div><button class="btn plain" id="shopBack" type="button">Back</button></div></div>
+<div class="screen dim" id="online" hidden><div class="card"><h2>Cook with a friend</h2><label class="lab" for="nameIn">Your name</label><input type="text" id="nameIn" maxlength="14" autocomplete="off"><button class="btn leaf" id="createBtn" type="button">Create a game</button><label class="lab" for="codeIn" style="margin-top:18px">Or type your friend's code</label><div class="row"><input type="text" id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:4px"><button class="btn" id="joinBtn" type="button" style="margin:0;flex:0 0 100px;min-height:46px">Join</button></div><p class="msg" id="onMsg" role="status"></p><button class="btn plain" data-home type="button">Back</button></div></div>
+<div class="screen dim" id="wait" hidden><div class="card"><h2 id="waitTitle"></h2><div id="codeBlock"><div class="code" id="codeShow">-----</div><p class="link" id="linkShow"></p><div class="row"><button class="btn plain" id="copyBtn" type="button">Copy link</button><button class="btn blue" id="shareBtn" type="button">Share</button></div></div><p class="msg" id="waitMsg" role="status"></p><button class="btn plain" id="waitCancel" type="button">Cancel</button></div></div>
+<div class="screen dim" id="pause" hidden><div class="card"><h2>The kitchen is resting</h2><button class="btn" id="resume" type="button">Keep cooking</button><button class="btn plain" data-music type="button"></button><button class="btn plain" data-home type="button">Menu</button></div></div>
+<div class="screen dim" id="over" hidden><div class="card"><h2 id="ovT"></h2><div id="stars"></div><p id="ovP"></p><button class="btn" id="ovNext" type="button"></button><button class="btn leaf" id="ovShop" type="button">Shop</button><button class="btn plain" data-home type="button">Menu</button></div></div>
+<script>
+/* Shared helpers. 1) tell the FunFull Play website how a game ended, 2) the back arrow, 3) a "leave the game?" question. */
+window.fpReport = function (game, result, score) {
+  try { if (window.parent && window.parent !== window) window.parent.postMessage({ fp: 1, game: game, result: result, score: score || 0 }, "*"); } catch (e) {}
+};
+(function () {
+  const arrow = document.querySelector(".home-btn");
+  window.fpAsk = function (question, yes) {                 // browsers block their own pop-up inside a website frame, so we draw ours
+    if (document.getElementById("fpAsk")) return;
+    const back = document.createElement("div"); back.id = "fpAsk";
+    back.style.cssText = "position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,10,25,.75);font-family:system-ui,Arial,sans-serif";
+    const card = document.createElement("div"); card.setAttribute("role", "dialog"); card.setAttribute("aria-modal", "true");
+    card.style.cssText = "max-width:340px;background:#1f3b5c;color:#fff;border-radius:18px;padding:22px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.6)";
+    const p = document.createElement("p"); p.textContent = question; p.style.cssText = "margin:0 0 16px;font-size:18px;line-height:1.4;color:#fff";
+    const row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px";
+    const button = (label, colour, action) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.style.cssText = "flex:1;min-height:46px;margin:0;padding:10px;border:0;border-radius:12px;color:#fff;cursor:pointer;font:700 16px system-ui,Arial,sans-serif;background:" + colour;
+      b.onclick = () => { back.remove(); if (action) action(); }; row.appendChild(b); return b; };
+    const stay = button("Stay", "#22a366"); button("Leave", "#dc2626", yes);
+    card.append(p, row); back.appendChild(card); document.body.appendChild(back); stay.focus();
+  };
+  window.fpGuardArrow = function (isPlaying, question, leave) {   // ask before the back arrow leaves an online game
+    let sure = false;
+    arrow.addEventListener("click", e => {
+      if (!sure && isPlaying()) { e.preventDefault(); fpAsk(question, () => { sure = true; arrow.click(); }); return; }
+      leave();
+    });
+  };
+})();
+</script>
+<script>
+"use strict";
+/* Gobbletown: Monster Kitchen. Cook silly food for hungry monsters, alone or with a friend online. Everything is drawn with code. */
+const RELAY_URL = "https://games-9138e-default-rtdb.asia-southeast1.firebasedatabase.app";
+const $ = id => document.getElementById(id), cv = $("cv"), g = cv.getContext("2d"), INK = "#33203f", TAU = Math.PI * 2;
+const rnd = n => Math.floor(Math.random() * n), rand = (a, b) => a + Math.random() * (b - a), pick = a => a[rnd(a.length)], lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = k => (k = clamp(k, 0, 1), k * k * (3 - 2 * k));
+const store = { get(k) { try { return localStorage.getItem("gobble-" + k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem("gobble-" + k, v); } catch (e) {} } };
+const cleanName = s => String(s || "").replace(/[<>]/g, "").trim().slice(0, 14) || "Chef";
+
+/* ---------------- the food: a letter for the kind and a number for how it is: 0 ready to eat, 1 raw, 2 cooked, 3 burnt ---------------- */
+const FOOD = { e: ["Eye egg", 1], c: ["Moon cheese"], s: ["Slime jelly"], w: ["Wiggle sausage", 1], k: ["Pickled sock"], b: ["Bubble berries"], n: ["Swamp noodles", 1], f: ["Fish bone"] };
+const SHELF = ["e", "c", "s", "w", "k", "b", "n", "f"], isCook = k => !!FOOD[k][1], first = k => k + (isCook(k) ? 1 : 0);
+const GOOD = /^(?:[cskbf]0|[ewn][123])$/;
+/* ---------------- the guests ---------------- */
+const GUESTS = {
+  bumble: { name: "Bumble", say: "Bumble is hungry and very patient.", calm: 1.2, pay: 1 },
+  zip: { name: "Zip", say: "Zip is in a hurry, but he pays double.", calm: .72, pay: 2 },
+  cinder: { name: "Cinder", say: "Cinder loves burnt food. Leave hers on the fire until it is black!", calm: 1, pay: 1.5 },
+  snooze: { name: "Snooze", say: "Snooze falls asleep. Tap him to wake him up, then serve him.", calm: 1.15, pay: 1.2 },
+  twobert: { name: "Twobert", say: "Twobert has two heads, so he orders a lot.", calm: 1.1, pay: 1.5 },
+  mumbles: { name: "Mumbles", say: "Mumbles whispers his order only once. Remember it! Tap him to hear it again, but that costs time.", calm: 1.05, pay: 1.8 },
+  queen: { name: "Queen Gobble", say: "Queen Gobble is here! She wants three plates, one after another.", calm: 1, pay: 2 }
+};
+/* the story: which food is on the shelf, who comes, how many guests, how big the orders are, and how patient everybody is */
+const DAYS = [
+  { food: 3, who: ["bumble"], n: 5, size: [1, 2], calm: 1.7 }, { food: 4, who: ["bumble", "bumble", "zip"], n: 6, size: [1, 2], calm: 1.5, meet: "zip" }, { food: 5, who: ["bumble", "zip"], n: 7, size: [1, 3], calm: 1.4 },
+  { food: 5, who: ["bumble", "zip", "cinder"], n: 7, size: [1, 3], calm: 1.35, meet: "cinder" }, { food: 6, who: ["bumble", "zip", "cinder"], n: 7, size: [2, 3], calm: 1.3, meet: "queen", queen: 1 },
+  { food: 6, who: ["bumble", "zip", "cinder", "snooze", "snooze"], n: 8, size: [2, 3], calm: 1.25, meet: "snooze" }, { food: 7, who: ["bumble", "zip", "cinder", "snooze"], n: 9, size: [2, 3], calm: 1.2 }, { food: 7, who: ["zip", "cinder", "snooze", "twobert", "twobert"], n: 9, size: [2, 4], calm: 1.18, meet: "twobert" },
+  { food: 8, who: ["bumble", "zip", "cinder", "snooze", "twobert"], n: 10, size: [2, 4], calm: 1.15 }, { food: 8, who: ["zip", "cinder", "snooze", "twobert"], n: 9, size: [2, 4], calm: 1.12, queen: 1 },
+  { food: 8, who: ["bumble", "zip", "cinder", "mumbles", "mumbles"], n: 10, size: [2, 4], calm: 1.12, meet: "mumbles" }, { food: 8, who: ["zip", "cinder", "snooze", "twobert", "mumbles"], n: 11, size: [2, 4], calm: 1.15 }, { food: 8, who: ["zip", "cinder", "snooze", "twobert", "mumbles"], n: 12, size: [3, 4], calm: 1.16 },
+  { food: 8, who: ["zip", "zip", "cinder", "twobert", "mumbles"], n: 12, size: [3, 5], calm: 1.2 }, { food: 8, who: ["zip", "cinder", "snooze", "twobert", "mumbles"], n: 12, size: [3, 5], calm: 1.2, queen: 1 }
+];
+const GOODS = [
+  { k: "plate", name: "Second plate", text: "Make two orders at the same time.", cost: [150] }, { k: "fire", name: "Extra fire", text: "Cook more things at once.", cost: [200, 450] }, { k: "heat", name: "Hotter stove", text: "Food is ready sooner.", cost: [180, 420] },
+  { k: "pan", name: "Magic pan", text: "Food burns much later.", cost: [260] }, { k: "chair", name: "Soft chairs", text: "Guests wait longer.", cost: [220, 500] }
+];
+let save = { coins: 0, day: 0, stars: [], own: {} }; try { const s = JSON.parse(store.get("save") || "{}"); save.coins = Math.max(0, +s.coins || 0); save.day = clamp(+s.day || 0, 0, DAYS.length); if (Array.isArray(s.stars)) save.stars = s.stars.map(x => clamp(+x || 0, 0, 3)); for (const q of GOODS) save.own[q.k] = clamp(+(s.own || {})[q.k] || 0, 0, q.cost.length); } catch (e) {}
+const keep = () => store.set("save", JSON.stringify(save)), own = k => save.own[k] || 0;
+
+/* ---------------- drawing tools ---------------- */
+let c = g;
+function ink(fill, lw) { if (fill) { c.fillStyle = fill; c.fill(); } if (lw !== 0) { c.strokeStyle = INK; c.lineWidth = lw || 4; c.lineJoin = c.lineCap = "round"; c.stroke(); } }
+function oval(x, y, rx, ry, fill, lw, a) { c.beginPath(); c.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), a || 0, 0, TAU); ink(fill, lw); }
+function poly(p, fill, lw) { c.beginPath(); p.forEach((q, i) => c[i ? "lineTo" : "moveTo"](q[0], q[1])); c.closePath(); ink(fill, lw); }
+function box(x, y, w, h, r, fill, lw) { r = Math.max(0, Math.min(r, w / 2, h / 2)); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); ink(fill, lw); }
+function line(p, col, w) { c.beginPath(); p.forEach((q, i) => c[i ? "lineTo" : "moveTo"](q[0], q[1])); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = "round"; c.stroke(); }
+function limb(x0, y0, x1, y1, x2, y2, col, w) { for (const [q, z] of [[INK, w + 8], [col, w]]) { c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x1, y1, x2, y2); c.strokeStyle = q; c.lineWidth = z; c.lineCap = "round"; c.stroke(); } }
+function text(s, x, y, size, col, align) { c.font = `900 ${size}px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif`; c.textAlign = align || "center"; c.textBaseline = "middle"; c.fillStyle = col; c.fillText(s, x, y); }
+function eye(x, y, r, o) { if (o.sleep || o.blink || o.joy) { c.beginPath(); o.joy ? c.arc(x, y + r * .5, r * .8, 1.1 * Math.PI, 1.9 * Math.PI) : c.arc(x, y - r * .2, r * .8, .15 * Math.PI, .85 * Math.PI); ink(0, 3.5); return; } oval(x, y, r, r * 1.12, "#fff", 3); const lx = (o.lx || 0) * r * .3, ly = (o.ly || 0) * r * .3; oval(x + lx, y + ly, r * .56, r * .68, INK, 0); oval(x + lx + r * .2, y + ly - r * .26, r * .2, r * .22, "#fff", 0); if (o.mood < .3) line([[x - r * 1.05, y - r * 1.55 + (o.side || 0) * -r * .45], [x + r * 1.05, y - r * 1.55 + (o.side || 0) * r * .45]].map(p => [p[0], p[1] + r * .35]), INK, 4.5); }
+function brows(x, y, d, r, o) { eye(x - d, y, r, { ...o, side: 1 }); eye(x + d, y, r, { ...o, side: -1 }); }
+function mouth(x, y, w, o, teeth) {
+  if (o.eat) { const k = .35 + .65 * Math.abs(Math.sin(o.t * 11)); oval(x, y, w * .8, w * .62 * k, "#8b2340", 3.5); return; } if (o.sleep) { oval(x, y, w * .2 + Math.sin(o.t * 2) * 1.5, w * .22, "#8b2340", 3); return; }
+  if (o.joy || o.mood > .62) { c.beginPath(); c.moveTo(x - w, y - w * .22); c.quadraticCurveTo(x, y + w * 1.15, x + w, y - w * .22); c.quadraticCurveTo(x, y + w * .1, x - w, y - w * .22); ink("#8b2340", 3.5); if (teeth) for (const q of [-.45, .45]) poly([[x + w * q - 5, y - w * .03], [x + w * q + 5, y - w * .03], [x + w * q, y + 9]], "#fff", 2); }
+  else if (o.mood > .3) { line([[x - w * .55, y + 2], [x + w * .55, y + 2]], INK, 4); if (teeth) poly([[x + w * .1, y + 2], [x + w * .1 + 9, y + 2], [x + w * .1 + 4, y - 7]], "#fff", 2); }
+  else { c.beginPath(); c.moveTo(x - w * .8, y + w * .4); c.quadraticCurveTo(x, y - w * .6, x + w * .8, y + w * .4); ink(0, 4); if (teeth) for (const q of [-.35, .35]) poly([[x + w * q - 5, y + 1], [x + w * q + 5, y + 1], [x + w * q, y - 9]], "#fff", 2); }
+}
+const blush = (x, y, d) => { for (const q of [-1, 1]) oval(x + q * d, y, 7, 4.5, "rgba(255,90,110,.45)", 0); };
+
+/* ---------------- the monsters: feet at 0,0 ---------------- */
+const BODY = {
+  bumble(o) { const Y = "#fff0dc", M = "#6fd3b0"; for (const q of [-1, 1]) { limb(q * 50, -54, q * 76, -44, q * (68 + 4 * o.wave), -24 - 44 * o.up, Y, 14); c.beginPath(); c.moveTo(q * 22, -118); c.bezierCurveTo(q * 48, -150, q * 92, -132, q * (92 + o.wave * 3), -84); c.bezierCurveTo(q * 88, -62, q * 66, -68, q * 60, -92); c.closePath(); ink(M); }
+    c.beginPath(); for (let i = 0; i <= 16; i++) { const a = i / 16 * TAU - Math.PI / 2, x = Math.cos(a) * 60, y = -62 + Math.sin(a) * 58, m = a - TAU / 32; i ? c.quadraticCurveTo(Math.cos(m) * 80, -62 + Math.sin(m) * 77, x, y) : c.moveTo(x, y); } c.closePath(); ink(Y); oval(0, -22, 34, 22, "#ffd9c2", 0);
+    c.beginPath(); c.moveTo(-13, -116); c.quadraticCurveTo(-10, -146, 14, -152); c.quadraticCurveTo(6, -136, 13, -116); c.closePath(); ink("#ff8a6b"); line([[-9, -127], [9, -124]], INK, 3); line([[-4, -138], [7, -136]], INK, 3);
+    brows(0, -84, 24, 13, o); for (const q of [-1, 1]) for (const [x, y] of [[38, -64], [46, -58], [36, -54]]) oval(q * x, y, 2.6, 2.6, "#ff8a6b", 0); mouth(0, -54, 16, o); if (!o.eat && !o.sleep && (o.joy || o.mood > .3)) for (const q of [-1, 1]) box(q * 5 - 5, -54, 10, 11, 2, "#fff", 2.5); },
+  zip(o) { for (const q of [-1, 1]) { limb(q * 12, -122, q * 14, -142, q * (24 + o.wave * 2), -152, "#ff9a3d", 7); limb(q * 28, -70, q * 56, -70, q * 52, -42 - 46 * o.up + q * o.wave * 6, "#ff9a3d", 9); } box(-33, -130, 66, 136, 33, "#ff9a3d"); c.save(); c.beginPath(); c.rect(-31, -128, 62, 132); c.clip(); for (const y of [-54, -32, -10]) box(-34, y, 68, 10, 0, "#ffcf6b", 0); c.restore(); for (const q of [-1, 1]) eye(q * (25 + o.wave * 2), -160, 16, { ...o, side: -q }); mouth(0, -88, 17, o); blush(0, -96, 22); },
+  cinder(o) { const f = (i, k) => Math.sin(o.t * 9 + i) * k; c.beginPath(); c.moveTo(-44, -104); for (let i = 0; i < 5; i++) { const x = -40 + i * 20; c.quadraticCurveTo(x - 6, -138 - (i % 2 ? 26 : 8) + f(i, 5), x + 6 + f(i, 3), -146 - (i % 2 ? 26 : 8) + f(i, 6)); c.quadraticCurveTo(x + 10, -126, x + 18, -112); } c.lineTo(44, -100); c.closePath(); ink("#ff7a2e"); c.beginPath(); c.moveTo(-24, -106); c.quadraticCurveTo(-14, -128 + f(1, 4), -4, -138 + f(2, 5)); c.quadraticCurveTo(2, -120, 22, -106); ink("#ffd84a", 0);
+    limb(-52, -54, -74, -46, -66, -26 - 40 * o.up, "#6b4152", 15); limb(52, -54, 74, -46, 66, -26 - 40 * o.up, "#6b4152", 15); poly([[-56, 4], [-64, -50], [-46, -100], [-8, -116], [38, -106], [62, -58], [56, 4]], "#6b4152"); line([[-46, -20], [-28, -30], [-30, -12]], "#ff7a2e", 5); line([[46, -34], [32, -22], [40, -8]], "#ff7a2e", 5); line([[-8, -112], [-2, -100], [-10, -94]], "#ff7a2e", 5); brows(0, -74, 21, 13, o); mouth(0, -42, 19, o, 1); },
+  snooze(o) { limb(-46, -40, -70, -28, -60, -10 - 30 * o.up, "#b79be6", 15); limb(46, -40, 70, -28, 60, -10 - 30 * o.up, "#b79be6", 15); c.beginPath(); c.moveTo(0, -128); c.bezierCurveTo(48, -128, 40, -76, 58, -40); c.quadraticCurveTo(70, 6, 50, 6); c.lineTo(-50, 6); c.quadraticCurveTo(-70, 6, -58, -40); c.bezierCurveTo(-40, -76, -48, -128, 0, -128); ink("#b79be6"); oval(0, -22, 34, 30, "#ddcdf8", 0); c.beginPath(); c.moveTo(-38, -108); c.quadraticCurveTo(-26, -158, 22, -156); c.quadraticCurveTo(60, -150, 62, -112 + Math.sin(o.t * 2) * 4); c.quadraticCurveTo(44, -132, 38, -106); c.quadraticCurveTo(0, -122, -38, -108); ink("#3f7fd6"); oval(62, -108 + Math.sin(o.t * 2) * 4, 9, 9, "#fff"); box(-43, -114, 86, 15, 7, "#fff"); brows(0, -80, 18, 13, o); mouth(0, -52, 15, o); blush(0, -60, 34); if (o.sleep) for (let i = 0; i < 3; i++) { const k = (o.t * .5 + i / 3) % 1; c.globalAlpha = 1 - k; text("z", 48 + k * 34, -120 - k * 50, 18 + k * 16, "#fff"); c.globalAlpha = 1; } },
+  twobert(o) { limb(-60, -50, -84, -40, -76, -20 - 40 * o.up, "#8fc93a", 14); limb(60, -50, 84, -40, 76, -20 - 40 * o.up, "#8fc93a", 14); box(-64, -72, 128, 80, 34, "#8fc93a"); box(-40, -40, 80, 44, 20, "#d9f59b", 0); for (const q of [-1, 1]) { const b = Math.sin(o.t * 2.4 + q) * 3, x = q * 35; limb(q * 26, -66, q * 32, -78, x, -92 + b, "#8fc93a", 24); poly([[x - 6, -132 + b], [x, -152 + b], [x + 8, -131 + b]], "#ffe9b3", 3.5); oval(x, -106 + b, 31, 28, "#8fc93a"); c.save(); c.translate(x, b); brows(0, -112, 11, 9, { ...o, lx: (o.lx || 0) - q * .5 }); mouth(0, -93, 11, { ...o, t: o.t + (q > 0 ? .15 : 0) }, q > 0); c.restore(); } },
+  mumbles(o) { c.beginPath(); c.moveTo(-54, 6); c.bezierCurveTo(-62, -150, 62, -150, 54, 6); c.closePath(); ink("#a9d8f5"); oval(-22, -92, 8, 16, "#dff3ff", 0, .4); limb(50, -48, 74, -46, 62, -66 - 20 * o.up, "#a9d8f5", 12); brows(0, -84, 17, 12, o); mouth(0, -44, 11, o); c.beginPath(); c.moveTo(0, -62); c.bezierCurveTo(16, -76, 38, -66, 48, -52 + o.wave * 3); c.bezierCurveTo(34, -44, 12, -44, 0, -54); c.bezierCurveTo(-12, -44, -34, -44, -48, -52 - o.wave * 3); c.bezierCurveTo(-38, -66, -16, -76, 0, -62); ink("#7a4a2e"); box(-26, -134, 52, 24, 5, "#7a4a2e"); box(-40, -114, 80, 9, 4, "#7a4a2e"); box(-26, -121, 52, 7, 0, "#e2483a", 0); },
+  queen(o) { limb(-66, -66, -96, -56, -88, -28 - 46 * o.up, "#e2558f", 17); limb(66, -66, 96, -56, 88, -28 - 46 * o.up, "#e2558f", 17); c.beginPath(); c.moveTo(-74, 8); c.bezierCurveTo(-96, -90, -60, -142, 0, -142); c.bezierCurveTo(60, -142, 96, -90, 74, 8); c.closePath(); ink("#e2558f"); oval(0, -20, 48, 30, "#ffb7d2", 0); for (const [x, y] of [[-56, -70], [58, -76], [-50, -100], [50, -104]]) oval(x, y, 6, 6, "#c23a74", 0); poly([[-40, -132], [-46, -174], [-22, -154], [0, -182], [22, -154], [46, -174], [40, -132]], "#ffc533"); for (const [x, q] of [[-24, "#2fb5d8"], [0, "#e2483a"], [24, "#2fb5d8"]]) oval(x, -143, 5, 5, q, 2.5); brows(0, -92, 34, 12, o); eye(0, -104, 13, { ...o, mood: 1 }); mouth(0, -58, 30, o, 1); blush(0, -72, 54); }
+};
+/* ---------------- the food pictures: about 50 wide, middle at 0,0 ---------------- */
+function food(code, t) {
+  const k = code[0], s = +code[1]; c.save(); if (s === 3) c.filter = "none";
+  const burnt = s === 3, C = (a, b) => (burnt ? b : a);
+  if (k === "e") { if (s === 1) { oval(0, 1, 16, 21, "#fff3dc"); for (const [x, y, r] of [[-6, -6, 3.5], [6, 2, 3], [-3, 10, 2.5], [5, -11, 2]]) oval(x, y, r, r, "#5cb98a", 0); } else { c.beginPath(); c.moveTo(-23, 2); c.bezierCurveTo(-27, -16, -8, -20, 0, -15); c.bezierCurveTo(12, -23, 26, -10, 22, 2); c.bezierCurveTo(26, 16, 8, 21, 0, 16); c.bezierCurveTo(-12, 23, -25, 14, -23, 2); ink(C("#fffdf6", "#4b3b46")); oval(0, 0, 11, 11, C("#ffb52e", "#2a1c28"), 3); oval(1, 0, 5, 6, INK, 0); oval(3, -3, 2, 2, "#fff", 0); } }
+  if (k === "c") { c.beginPath(); c.arc(0, 0, 22, -.62 * Math.PI, .62 * Math.PI, false); c.bezierCurveTo(8, 12, 8, -12, -8, -20.500); c.closePath(); c.save(); c.translate(-4, 0); c.restore(); ink("#ffd447"); oval(13, -5, 4, 4, "#e8a81f", 0); oval(12, 8, 3, 3, "#e8a81f", 0); oval(5, 15, 2, 2, "#e8a81f", 0); oval(5, -15, 2.500, 2.500, "#e8a81f", 0); }
+  if (k === "s") { const w = Math.sin((t || 0) * 4) * 1.5; c.beginPath(); c.moveTo(-20 - w, 17); c.bezierCurveTo(-24 - w, -20 + w, 24 + w, -20 + w, 20 + w, 17); c.closePath(); ink("#6fdc4a"); oval(-8, -3, 4, 6, "#d6ffb8", 0, .4); oval(6, 5, 3, 3, "#3aa52a", 0); oval(-2, 10, 2, 2, "#3aa52a", 0); }
+  if (k === "w") { const a = C(s === 1 ? "#f7a9b4" : "#c9562c", "#33232c"); c.beginPath(); c.moveTo(-20, 7); c.quadraticCurveTo(-12, -14, -1, 0); c.quadraticCurveTo(9, 14, 20, -7); c.strokeStyle = INK; c.lineWidth = 21; c.lineCap = "round"; c.stroke(); c.strokeStyle = a; c.lineWidth = 13.500; c.stroke(); if (s === 2) for (const [x, y] of [[-13, -2], [0, 1], [12, 2]]) line([[x - 3, y - 4], [x + 3, y + 4]], "#7f2f14", 3); if (s === 1) line([[-14, -4], [-9, -6]], "#ffdfe3", 3); }
+  if (k === "k") { const sock = () => { c.beginPath(); c.moveTo(-12, -22); c.lineTo(8, -22); c.lineTo(8, 0); c.quadraticCurveTo(10, 5, 20, 7); c.quadraticCurveTo(26, 19, 13, 20); c.lineTo(-4, 20); c.quadraticCurveTo(-14, 18, -12, 6); c.closePath(); }; sock(); c.save(); c.clip(); c.fillStyle = "#fff"; c.fillRect(-26, -26, 52, 52); for (const y of [-19, -6, 7]) { c.fillStyle = "#3f8fe0"; c.fillRect(-26, y, 52, 6.500); } oval(20, 16, 10, 11, "#e2483a", 0); c.restore(); sock(); ink(0, 4); }
+  if (k === "b") { for (const [x, y, r, q] of [[-10, 6, 11, "#4a63e0"], [10, 7, 11, "#7b4fd6"], [0, -8, 12, "#4f8df0"]]) { oval(x, y, r, r, q); oval(x - 4, y - 4, 3, 3, "#fff", 0); } c.beginPath(); c.moveTo(0, -20); c.quadraticCurveTo(12, -28, 15, -17); c.quadraticCurveTo(6, -13, 0, -20); ink("#4fbf5b", 3); }
+  if (k === "n") { if (s === 1) { for (const x of [-12, -6, 0, 6, 12]) line([[x, -18], [x, 18]], "#e2ad3e", 5); for (const x of [-15, 15]) line([[x, -18], [x, 18]], INK, 3); line([[-15, -18], [15, -18]], INK, 3); line([[-15, 18], [15, 18]], INK, 3); box(-18, -5, 36, 10, 3, "#e2483a", 3); } else { for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(-11 + i * 7.500, -3, 8, Math.PI, 0); c.strokeStyle = INK; c.lineWidth = 9; c.stroke(); } for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(-11 + i * 7.500, -3, 8, Math.PI, 0); c.strokeStyle = C("#8edb3f", "#3c2f38"); c.lineWidth = 4.500; c.stroke(); } c.beginPath(); c.moveTo(-23, -2); c.lineTo(23, -2); c.quadraticCurveTo(20, 20, 0, 20); c.quadraticCurveTo(-20, 20, -23, -2); ink(C("#ff8a5c", "#54424e")); } }
+  if (k === "f") { line([[-12, 0], [14, 0]], INK, 9); for (const x of [-3, 4, 11]) line([[x, -9], [x, 9]], INK, 8); line([[-12, 0], [14, 0]], "#fff", 3.500); for (const x of [-3, 4, 11]) line([[x, -9], [x, 9]], "#fff", 3); poly([[14, 0], [24, -10], [24, 10]], "#fff", 3); c.beginPath(); c.moveTo(-8, -10); c.quadraticCurveTo(-27, -8, -24, 3); c.quadraticCurveTo(-20, 12, -8, 10); c.closePath(); ink("#fff", 3.500); oval(-16, -2, 3, 3, INK, 0); }
+  if (burnt) for (let i = 0; i < 2; i++) { const q = ((t || 0) * .7 + i * .5) % 1; c.globalAlpha = .5 * (1 - q); oval(-6 + i * 12 + Math.sin(q * 6 + i) * 3, -20 - q * 18, 4 + q * 5, 4 + q * 5, "#6d6070", 0); c.globalAlpha = 1; } c.restore();
+}
+const foodName = q => ({ 1: "raw ", 2: "", 3: "burnt " }[q[1]] || "") + FOOD[q[0]][0].toLowerCase();
+
+/* ---------------- sound and music ---------------- */
+let actx = null, out = null, soundOn = store.get("sound") !== "off", musicOn = store.get("music") !== "off", beatT = 0, beat = 0, tuneAt = 2, sizzleT = 0;
+function audio() { if (!soundOn) return null; try { if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); out = actx.createDynamicsCompressor(); const v = actx.createGain(); v.gain.value = .5; out.connect(v); v.connect(actx.destination); } if (actx.state === "suspended") actx.resume(); return actx; } catch (e) { return null; } }
+function tone(f, d, type, vol, wait, to, at) { const a = audio(); if (!a) return; const t = at || a.currentTime + (wait || 0), o = a.createOscillator(), v = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .012); v.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(v); v.connect(out); o.start(t); o.stop(t + d + .03); }
+function hiss(d, f, vol, to) { const a = audio(); if (!a) return; const n = Math.ceil(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (Math.random() < .3 ? 1 : .35); const s = a.createBufferSource(), q = a.createBiquadFilter(), v = a.createGain(), t = a.currentTime; s.buffer = b; q.type = "bandpass"; q.frequency.setValueAtTime(f, t); if (to) q.frequency.exponentialRampToValueAtTime(to, t + d); v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + .03); v.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(q); q.connect(v); v.connect(out); s.start(t); }
+const row = (l, gap, vol, len) => l.forEach((f, i) => tone(f, len || .16, "triangle", vol, i * gap));
+const sfx = { tap() { tone(560, .07, "triangle", .1); }, put() { tone(420, .09, "triangle", .15, 0, 300); }, pan() { hiss(.5, 3200, .13, 2000); }, ding() { tone(1318, .35, "sine", .14); tone(1976, .3, "sine", .06, .02); }, burn() { hiss(.4, 900, .12, 300); }, trash() { tone(200, .16, "triangle", .16, 0, 90); }, no() { row([233, 196], .12, .15, .16); }, yum() { row([523, 659, 784], .07, .15); }, chomp() { for (let i = 0; i < 4; i++) tone(170 + (i % 2) * 40, .07, "square", .035, .1 + i * .15, 90); }, burp() { tone(120, .34, "sawtooth", .07, 0, 62); }, bell() { tone(988, .3, "sine", .12); tone(1318, .4, "sine", .1, .12); }, gone() { row([392, 330, 262], .13, .15, .2); }, wake() { tone(700, .14, "sine", .15, 0, 1100); }, pass() { hiss(.2, 900, .1, 2600); }, win() { row([523, 659, 784, 1046, 1318], .11, .16, .24); }, lose() { row([392, 349, 294, 262], .16, .15, .26); } };
+/* a little walking tune the game makes up by itself */
+const CH = [[0, 3, 7], [5, 8, 0], [7, 10, 2], [3, 7, 10]], NOTE = n => 220 * Math.pow(2, n / 12);
+function music() { if (!musicOn || !soundOn || !G || !G.on || !actx || actx.state !== "running") { beatT = 0; return; } const now = actx.currentTime; if (!beatT || beatT < now - .3) beatT = now + .06; while (beatT < now + .25) { const s = beat % 12, h = CH[Math.floor(beat / 12) % 4]; if (s % 6 === 0) tone(NOTE(h[s ? 2 : 0] - 12), .2, "triangle", .13, 0, 0, beatT); if (s % 6 === 3) for (const n of h) tone(NOTE(n), .08, "triangle", .03, 0, 0, beatT); if (s % 3 === 0 || (s % 3 === 2 && Math.random() < .55)) { tuneAt = clamp(tuneAt + pick([-1, -1, 0, 1, 1]), 0, 5); tone(NOTE(h[tuneAt % 3] + (tuneAt > 2 ? 24 : 12)), .13, "sine", .055, 0, 0, beatT); } beat++; beatT += .135; } }
+function labels() { $("sndBtn").classList.toggle("off", !soundOn); $("sndBtn").setAttribute("aria-label", soundOn ? "Turn the sound off" : "Turn the sound on"); document.querySelectorAll("[data-music]").forEach(b => b.textContent = "Music: " + (musicOn ? "on" : "off")); }
+$("sndBtn").onclick = e => { soundOn = !soundOn; store.set("sound", soundOn ? "on" : "off"); if (!soundOn && actx) actx.suspend(); labels(); sfx.tap(); e.currentTarget.blur(); };
+document.querySelectorAll("[data-music]").forEach(b => b.onclick = () => { musicOn = !musicOn; store.set("music", musicOn ? "on" : "off"); labels(); sfx.tap(); });
+
+/* ---------------- the game ---------------- */
+let G = null, W = 960, H = 540, S = 1, L = {}, touch = window.matchMedia && matchMedia("(pointer: coarse)").matches, now = 0, bits = [], paused = false, uid = 1;
+const plateMax = 6, SLOTS = 3;
+/* mode: story, rush (never ends) or coop. In coop the first player's phone decides about the guests; every phone runs its own stove and plate. */
+function start(mode, day) {
+  const coop = mode === "coop", D = mode === "rush" ? null : DAYS[Math.min(day, DAYS.length - 1)], food = SHELF.slice(0, D ? Math.max(D.food, coop ? 4 : 0) : 8);
+  G = { on: true, mode, day, D, food, shelf: coop ? food.filter((_, i) => i % 2 === (isHost ? 0 : 1)) : food, boss: !coop || isHost, hearts: 3, coins: 0, served: 0, came: 0, total: D ? D.n + (coop ? 2 : 0) : Infinity, next: 1.2, t: 0, cust: [], plates: Array.from({ length: coop ? 1 : 1 + own("plate") }, () => []), act: 0, fires: Array.from({ length: coop ? 3 : 2 + own("fire") }, () => null), cookT: coop ? 4.2 : [5, 4, 3.2][own("heat")], burnT: coop ? 8 : own("pan") ? 13 : 7, calm: coop ? 1.25 : [1, 1.14, 1.28][own("chair")], tips: 0, best: 0, ev: [], evN: 0, seenEv: 0, seq: 0, seenSeq: 0, sentAt: 0, tray: [], out: {}, combo: 0, comboT: 0 };
+  bits = []; paused = false; seenSize = ""; layout(); show(""); hud(); toast(mode === "rush" ? "Midnight Rush!" : "Day " + (day + 1)); audio(); sfx.bell();
+}
+const waiting = q => q.st === "wait" || q.st === "in";
+function newOrder(type, size) {
+  const n = type === "twobert" ? size + 1 : size, l = []; let ks = G.food; const cooks = ks.filter(isCook); let hot = 0;
+  for (let i = 0; i < Math.min(n, 5); i++) { let k = pick(ks); if (isCook(k)) { if (hot >= 3) k = pick(ks.filter(q => !isCook(q))); else hot++; } l.push(k + (isCook(k) ? 2 : 0)); }
+  if (type === "cinder") { const i = l.findIndex(q => isCook(q[0])); if (i < 0) l[0] = pick(cooks) + 3; else l[i] = l[i][0] + 3; } if (!l.some(q => isCook(q[0])) && Math.random() < .5) l[0] = pick(cooks) + 2; return l.sort();
+}
+/* how long the guest waits: enough time to do the work, multiplied by how patient the guest and the day are */
+const patience = (type, l, calm) => (9 + 2.6 * l.length + 2.6 * l.filter(q => q[1] === "2").length + (l.some(q => q[1] === "3") ? 11 : 0)) * calm * GUESTS[type].calm * G.calm;
+const calmNow = () => (G.D ? G.D.calm : Math.max(.82, 1.35 - G.served * .013));
+function arrive() {
+  const used = G.cust.map(q => q.slot), free = [0, 1, 2].filter(i => !used.includes(i)); if (!free.length) return; const last = G.came === G.total - 1; let who, size;
+  if (G.D) { who = G.D.queen && last ? "queen" : G.D.meet && G.D.meet !== "queen" && G.came === 1 ? G.D.meet : pick(G.D.who); size = G.D.size[0] + rnd(G.D.size[1] - G.D.size[0] + 1); } else { const n = G.served, all = ["bumble", "zip", "cinder", "snooze", "twobert", "mumbles"].slice(0, 2 + Math.floor(n / 5)); who = n && n % 20 === 0 && !G.cust.some(q => q.type === "queen") ? "queen" : pick(all); size = Math.min(5, 1 + rnd(2) + Math.floor(n / 14)); }
+  if (G.D && G.day === 0 && G.came < 2 && G.mode === "story") size = 1; const order = G.D && G.day === 0 && G.came === 0 && G.mode === "story" ? ["e2"] : newOrder(who, size), P = patience(who, order, calmNow());
+  G.cust.push({ id: uid++, type: who, order, P, p: P, slot: free.includes(1) && !G.cust.length ? 1 : pick(free), st: "in", t: 0, sleep: false, nap: who === "snooze" ? rand(3, 6) : 0, course: 1, hush: 0 }); G.came++; sfx.bell(); dirty = true;
+}
+let dirty = false;
+function note(k, id, by, n) { G.ev.push({ n: ++G.evN, k, id, by, r: n || 0 }); if (G.ev.length > 6) G.ev.shift(); react(G.ev[G.ev.length - 1]); G.seenEv = G.evN; dirty = true; }
+/* what everybody sees and hears when something happens at the counter */
+function react(e) {
+  const q = G.cust.find(x => x.id === e.id), p = q ? spot(q) : { x: W / 2, y: L.counter }; if (e.k === "yum") { sfx.yum(); sfx.chomp(); setTimeout(() => sfx.burp(), 900); burst(p.x, p.y - 80, ["#ffc533", "#fff", "#ff8a5c"], 16); if (e.coins) float(p.x, p.y - 150, "+" + e.coins); } if (e.k === "no") { sfx.no(); if (q) q.shake = .5; } if (e.k === "left") { sfx.gone(); toast("Too slow!"); } if (e.k === "wake") sfx.wake();
+}
+const same = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+/* give a plate to a guest (only the phone that decides about the guests does this) */
+function judge(id, items, by, n) {
+  const q = G.cust.find(x => x.id === id); if (!q || !waiting(q)) return note("late", id, by, n), false; if (q.sleep) { q.sleep = false; q.nap = rand(9, 14); note("wake", id, by); if (by) note("back", id, by, n); return false; }
+  if (!same(items, q.order)) { q.p = Math.max(1, q.p - q.P * .15); q.shake = .5; note("no", id, by, n); return false; }
+  const k = q.p / q.P, sum = q.order.reduce((s, x) => s + (x[1] === "2" ? 9 : x[1] === "3" ? 13 : 6), 0); G.combo = G.t < G.comboT ? G.combo + 1 : 1; G.comboT = G.t + 9; const coins = Math.round((sum + 12 * k) * GUESTS[q.type].pay + Math.min(4, G.combo - 1) * 4); G.coins += coins; G.tips += k; G.best++;
+  if (q.type === "queen" && q.course < 3) { q.course++; q.order = newOrder("queen", Math.min(4, 1 + q.course)); q.P = q.p = patience("queen", q.order, calmNow()) * 1.1; q.st = "eat"; q.t = 0; q.more = true; } else { q.st = "eat"; q.t = 0; q.more = false; G.served++; }
+  q.ate = items; note("yum", id, by, n); if (!by || true) { const p = spot(q); float(p.x, p.y - 150, "+" + coins); if (G.combo > 1) toast(G.combo + " in a row!"); } return true;
+}
+function tick(dt) {
+  if (!G.on || paused) return; G.t += dt;
+  for (let i = 0; i < G.fires.length; i++) { const f = G.fires[i]; if (!f) continue; const a = f.t; f.t += dt; if (a < G.cookT && f.t >= G.cookT) { sfx.ding(); const p = L.fires[i]; burst(p.x, p.y - 20, ["#fff", "#ffc533"], 7); } if (a < G.cookT + G.burnT && f.t >= G.cookT + G.burnT) { sfx.burn(); burst(L.fires[i].x, L.fires[i].y - 20, ["#6d6070", "#33203f"], 9); } }
+  if (G.tray.length && G.plates[0].length < plateMax) G.plates[0].push(item(G.tray.shift(), W / 2, -30));
+  for (const q of G.cust) { q.t += dt; if (q.shake > 0) q.shake -= dt; if (q.st === "in" && q.t > .7) { q.st = "wait"; q.t = 0; } if (q.st === "wait") { if (!q.sleep) q.p -= dt; q.hush += dt; } }
+  if (!G.boss) return;
+  for (const q of G.cust) { if (q.st === "wait" && q.type === "snooze" && !q.sleep) { q.nap -= dt; if (q.nap <= 0) { q.sleep = true; q.napT = 0; dirty = true; } } if (q.sleep) { q.napT += dt; if (q.napT > 8) q.p -= dt; } if (q.st === "wait" && q.p <= 0) { q.st = "mad"; q.t = 0; G.hearts--; note("left", q.id); if (G.hearts <= 0) return finish(false); } if (q.st === "eat" && q.t > 1.5) { if (q.more) { q.st = "wait"; q.hush = 0; } else q.st = "out"; q.t = 0; dirty = true; } }
+  const n = G.cust.length; G.cust = G.cust.filter(q => !((q.st === "mad" && q.t > 1.1) || (q.st === "out" && q.t > .7))); if (G.cust.length !== n) dirty = true;
+  if (G.came < G.total) { G.next -= dt; const busy = G.cust.filter(waiting).length, most = G.mode === "story" && G.day === 0 ? (G.came < 2 ? 1 : 2) : G.day === 1 && G.mode === "story" ? 2 : 3; if ((G.next <= 0 && busy < most) || (!busy && G.next < 3 && G.t > 1)) { arrive(); G.next = (G.D ? lerp(9, 6, G.day / 14) : Math.max(4.8, 9 - G.served * .08)) * (G.mode === "coop" ? .85 : 1); } } else if (!G.cust.length) return finish(true);
+}
+const item = (code, x, y) => ({ c: code, x, y, at: now });
+const full = () => { toast("The plate is full"); sfx.no(); };
+/* ---------------- what you can do ---------------- */
+function doShelf(i) { const k = G.shelf[i], p = L.shelf[i]; if (!k || !p) return; p.hit = now; if (isCook(k)) { const f = G.fires.findIndex(x => !x); if (f < 0) { toast("Every fire is busy"); return sfx.no(); } G.fires[f] = { ...item(k + 1, p.x, p.y), t: 0 }; sfx.pan(); } else { const q = G.plates[G.act]; if (q.length >= plateMax) return full(); q.push(item(k + 0, p.x, p.y)); sfx.put(); } }
+const fireState = f => (f.t < G.cookT ? 1 : f.t < G.cookT + G.burnT ? 2 : 3);
+function doFire(i) { const f = G.fires[i]; if (!f) return; const s = fireState(f); if (s === 1) { f.wob = now; return sfx.tap(); } const q = G.plates[G.act]; if (q.length >= plateMax) return full(); q.push(item(f.c[0] + s, L.fires[i].x, L.fires[i].y)); G.fires[i] = null; sfx.put(); }
+function doPlate(i) { if (G.act !== i) { G.act = i; sfx.tap(); } }
+function doItem(i, j) { if (G.act !== i) return doPlate(i); const x = G.plates[i].splice(j, 1)[0]; if (!x) return; sfx.trash(); const p = L.plates[i]; burst(p.x + p.w / 2 - 20, p.y, ["#b9a9bd"], 5); }
+function doBin() { const q = G.plates[G.act]; if (!q.length) return; q.length = 0; sfx.trash(); }
+function doGuest(id) {
+  const q = G.cust.find(x => x.id === id); if (!q || !waiting(q)) return; const plate = G.plates[G.act];
+  if (q.sleep) { if (G.boss) { q.sleep = false; q.nap = rand(9, 14); note("wake", id); } else { net.send({ t: "wake", id }); q.sleep = false; sfx.wake(); } return; }
+  if (!plate.length) { if (q.type === "mumbles" && q.hush > 5) { q.hush = 0; if (G.boss) { q.p = Math.max(1, q.p - q.P * .1); dirty = true; } else net.send({ t: "hush", id }); sfx.tap(); } else { q.look = now; toast("Put food on the plate first"); sfx.tap(); } return; }
+  const items = plate.map(x => x.c); if (G.boss) { if (judge(id, items)) plate.length = 0; } else { const n = uid++; G.out[n] = items; plate.length = 0; q.served = now; net.send({ t: "serve", n, id, p: items }); sfx.pass(); }
+}
+function doPass() { const q = G.plates[0]; if (!q.length || !net) return; net.send({ t: "pass", n: uid++, p: q.map(x => x.c) }); q.length = 0; sfx.pass(); toast("Passed to " + friend.name); }
+function finish(won) {
+  if (!G.on) return; G.on = false; const m = G.total === Infinity ? 0 : G.tips / Math.max(1, G.best) * (G.served / G.total); G.stars = won ? (m >= .5 && G.hearts === 3 ? 3 : m >= .3 ? 2 : 1) : 0; G.won = won; if (G.boss && net) sendState(); setTimeout(closing, 700, G);
+}
+function closing(q) {
+  if (q !== G) return; const { won, stars } = G; (won ? sfx.win : sfx.lose)(); $("ovShop").hidden = G.mode === "coop"; $("ovNext").disabled = false; let t = "";
+  if (G.mode === "rush") { const old = +(store.get("rush") || 0) || 0, rec = G.served > old; if (rec) store.set("rush", G.served); save.coins += G.coins; keep(); $("ovT").textContent = rec ? "New record!" : "The kitchen is closed"; $("stars").innerHTML = ""; t = `You fed ${G.served} ${G.served === 1 ? "monster" : "monsters"} and got ${G.coins} coins. Your best is ${Math.max(old, G.served)}.`; $("ovNext").textContent = "Try again"; fpReport("monsterkitchen", rec ? "win" : "lose", G.served); }
+  else { $("stars").innerHTML = "★".repeat(stars) + "<i>" + "★".repeat(3 - stars) + "</i>"; $("ovT").textContent = won ? `Day ${G.day + 1} is done!` : "Too many guests left"; if (G.mode === "story") { save.coins += G.coins; if (won) { save.day = Math.max(save.day, G.day + 1); save.stars[G.day] = Math.max(save.stars[G.day] || 0, stars); } keep(); }
+    const lastDay = G.day === DAYS.length - 1; t = `${G.served} of ${G.total} guests are happy. You got ${G.coins} coins.` + (won && lastDay ? " You fed the whole town. You are the best chef in Gobbletown!" : won && stars < 3 ? " Serve faster to get 3 stars." : ""); $("ovNext").textContent = won ? (lastDay ? "Cook again" : "Next day") : "Try again"; fpReport("monsterkitchen", won ? "win" : "lose", G.coins); }
+  $("ovP").textContent = t; show("over"); $("ovNext").focus({ preventScroll: true });
+}
+
+/* ---------------- where everything is ---------------- */
+let seenSize = "";
+function layout() {
+  const w = innerWidth, h = innerHeight, key = [w, h, G && G.fires.length, G && G.plates.length, G && G.shelf.length].join(); if (key === seenSize) return; seenSize = key; const a = w / h, wide = a >= 1; if (wide) { W = Math.max(540 * a, 860); H = W / a; } else { W = 700; H = W / a; } S = w / W; const d = Math.min(devicePixelRatio || 1, 2); cv.width = w * d; cv.height = h * d; g.setTransform(S * d, 0, 0, S * d, 0, 0);
+  const n = G ? G.fires.length : 2, pn = G ? G.plates.length : 1, sn = G ? G.shelf.length : 8, coop = !!G && G.mode === "coop"; L = { wide, fires: [], plates: [], shelf: [] };
+  if (wide) { const cw = Math.min(W - 24, 1160), x0 = (W - cw) / 2, k = 204, y0 = H - k; L.counter = y0 - 34; L.kitchen = y0; const cols = Math.ceil(sn / 2), sw = Math.min(92, (cw * .4) / 4), sx = x0 + cw - cols * sw - 4; for (let i = 0; i < sn; i++) L.shelf.push({ x: sx + (i % cols + .5) * sw, y: y0 + 54 + Math.floor(i / cols) * 94, w: sw - 8, h: 86 });
+    const fw = Math.min(124, cw * .14), two = n > 2; for (let i = 0; i < n; i++) L.fires.push({ x: x0 + 14 + (i % 2 + .5) * fw, y: two ? y0 + 62 + Math.floor(i / 2) * 84 : y0 + 104, r: two ? Math.min(41, fw * .4) : fw * .44 }); L.stove = { x: x0, y: y0 + 14, w: 2 * fw + 28, h: k - 26 }; const px = L.stove.x + L.stove.w + 14, pw = sx - px - 12, ph = pn > 1 ? 82 : 100; for (let i = 0; i < pn; i++) L.plates.push({ x: px + pw / 2, w0: pw, y: pn > 1 ? y0 + 52 + i * 92 : y0 + (coop ? 62 : 70), w: Math.min(pw, 330), h: ph }); const by = y0 + k - 40; L.bin = pn > 1 ? null : { x: px + (coop ? pw * .24 : pw / 2), y: by, w: coop ? pw * .42 : Math.min(150, pw), h: 50 }; L.pass = coop ? { x: px + pw * .74, y: by, w: pw * .5, h: 50 } : null; }
+  else { const k = clamp(H * .54, 400, 700), y0 = H - k; L.counter = y0 - 30; L.kitchen = y0; const sh = k * .27, ph = k * (coop ? .35 : .25), rows = Math.ceil(sn / 4) || 1, fw = (W - 40) / Math.max(3, n); L.stove = { x: 12, y: y0 + 10, w: W - 24, h: sh }; for (let i = 0; i < n; i++) L.fires.push({ x: W / 2 + (i - (n - 1) / 2) * fw, y: y0 + 12 + sh * .55, r: Math.min(fw * .4, sh * .38) });
+    const py = y0 + sh + 18 + ph / 2, side = pn > 1 ? 0 : 150, pw = (W - 24 - side) / pn - (pn - 1) * 5; for (let i = 0; i < pn; i++) L.plates.push({ x: 12 + pw / 2 + i * (pw + 10), y: py, w: pw, h: ph - 6 }); L.bin = pn > 1 ? null : { x: W - 80, y: coop ? py - ph * .24 : py, w: 134, h: coop ? ph * .43 : 74 }; L.pass = coop ? { x: W - 80, y: py + ph * .24, w: 134, h: ph * .43 } : null; const y1 = y0 + sh + ph + 24, hh = H - y1 - 8, cols = Math.min(4, sn), cw = (W - 20) / cols, ch = Math.min(hh / rows, 170); for (let i = 0; i < sn; i++) L.shelf.push({ x: 10 + (i % cols + .5) * cw, y: y1 + (Math.floor(i / cols) + .5) * ch, w: cw - 10, h: ch - 9 }); }
+  const cw = Math.min(W, 1100), topPx = w <= 640 ? 94 : 58; L.top = topPx / S; L.slots = [0, 1, 2].map(i => ({ x: W / 2 + (i - 1) * cw / 3.05, y: L.counter + 14, w: cw / 3.05 - 8 })); L.big = clamp((L.counter - L.top - 74) / 150, .55, 1.35);
+}
+const spot = q => { const p = L.slots[q.slot]; let x = p.x; if (q.st === "in") x = lerp(W + 130, p.x, ease(q.t / .7)); if (q.st === "out") x = lerp(p.x, -140, ease(q.t / .7)); if (q.st === "mad") x = lerp(p.x, W + 140, ease((q.t - .25) / .8)); return { x, y: p.y }; };
+
+/* ---------------- the picture ---------------- */
+function burst(x, y, cols, n) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), s = rand(60, 260); bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 110, r: rand(3, 8), life: rand(.4, .9), col: pick(cols) }); } }
+const float = (x, y, s) => bits.push({ x, y, vx: 0, vy: -60, r: 0, life: 1.1, s });
+function room() {
+  const top = L.counter; c.fillStyle = "#3f9a94"; c.fillRect(0, 0, W, top); const s = 46; c.fillStyle = "#48a79f"; for (let y = 0, r = 0; y < top; y += s, r++) for (let x = r % 2 ? -s : 0; x < W; x += s * 2) c.fillRect(x + 2, y + 2, s - 4, s - 4);
+  const ww = Math.min(W * .44, 380), wh = Math.min(top * .62, 230), wx = W / 2 - ww / 2, wy = Math.max(8, top * .5 - wh * .72); box(wx, wy, ww, wh, 16, "#233b6e", 7); c.save(); c.beginPath(); c.rect(wx + 4, wy + 4, ww - 8, wh - 8); c.clip(); const q = c.createLinearGradient(0, wy, 0, wy + wh); q.addColorStop(0, "#27407c"); q.addColorStop(1, "#f29a6b"); c.fillStyle = q; c.fillRect(wx, wy, ww, wh); oval(wx + ww * .8, wy + wh * .26, 20, 20, "#fff3c4", 0); for (let i = 0; i < 12; i++) oval(wx + (i * 67.3) % ww, wy + 8 + (i * 31.7) % (wh * .4), 1.8, 1.8, "#fff", 0); for (let i = 0; i < 8; i++) { const x = wx + i * ww / 7.5, h = 34 + (i * 37) % 50; c.fillStyle = "#33305c"; c.fillRect(x, wy + wh - h, ww / 9, h); poly([[x - 6, wy + wh - h], [x + ww / 18, wy + wh - h - 24], [x + ww / 9 + 6, wy + wh - h]], "#33305c", 0); c.fillStyle = "#ffd36b"; c.fillRect(x + ww / 18 - 5, wy + wh - h + 12, 10, 12); } c.restore(); line([[W / 2, wy + 4], [W / 2, wy + wh - 4]], INK, 6);
+  for (const x of [W * .14, W * .86]) { line([[x, 0], [x, top * .16]], INK, 5); c.beginPath(); c.moveTo(x - 34, top * .16 + 28); c.quadraticCurveTo(x - 28, top * .16 - 6, x, top * .16 - 6); c.quadraticCurveTo(x + 28, top * .16 - 6, x + 34, top * .16 + 28); c.closePath(); ink("#ffb52e"); oval(x, top * .16 + 30, 12, 7, "#fff6c8", 3); }
+}
+function bench() { const y = L.counter; c.fillStyle = "#b9573b"; c.fillRect(0, y + 22, W, H); for (let x = 0; x < W; x += 120) { c.fillStyle = "#c4634a"; c.fillRect(x + 6, y + 40, 108, H); } c.fillStyle = INK; c.fillRect(0, y - 3, W, 32); c.fillStyle = "#ffd9a0"; c.fillRect(0, y + 1, W, 24); c.fillStyle = "#f0b56b"; c.fillRect(0, y + 17, W, 8); }
+function bubble(q, p) {
+  const n = q.order.length, slot = L.slots[q.slot].w, cols = L.wide ? Math.min(5, n) : Math.min(3, n), rows = Math.ceil(n / cols), cell = Math.min(L.wide ? 56 : 62, (slot - 22) / Math.min(L.wide ? 5 : 3, Math.max(cols, 3))), w = cols * cell + 18, h = rows * cell + 26, tall = { bumble: 150, zip: 182, cinder: 172, snooze: 162, twobert: 156, mumbles: 138, queen: 186 }[q.type] * L.big, y = Math.max(L.top + 4, p.y - tall - h - 4), x = clamp(p.x, w / 2 + 6, W - w / 2 - 6);
+  poly([[x - 10, y + h - 4], [x + 10, y + h - 4], [x, y + h + 13]], "#fffaf0"); box(x - w / 2, y, w, h, 16, "#fffaf0"); c.fillStyle = "#fffaf0"; c.fillRect(x - 8, y + h - 7, 16, 6); const hide = q.type === "mumbles" && q.hush > 5, mine = G.plates[G.act].map(z => z.c);
+  q.order.forEach((code, i) => { const r = Math.floor(i / cols), inRow = Math.min(cols, n - r * cols), X = x + (i % cols - (inRow - 1) / 2) * cell, Y = y + 10 + (r + .5) * cell; if (hide) return text("?", X, Y, cell * .7, "#8a7690"); const at = mine.indexOf(code); if (at >= 0) { mine.splice(at, 1); oval(X, Y, cell * .47, cell * .47, "#bff0b4", 0); } c.save(); c.translate(X, Y); c.scale(cell / 60, cell / 60); food(code, now); c.restore(); if (at >= 0) { oval(X + cell * .32, Y + cell * .3, 9, 9, "#1c7d4d", 0); line([[X + cell * .32 - 4, Y + cell * .3], [X + cell * .32 - 1, Y + cell * .3 + 3.5], [X + cell * .32 + 4.500, Y + cell * .3 - 3.500]], "#fff", 2.600); } else if (G.mode === "coop" && !G.shelf.includes(code[0])) { box(X + cell * .1, Y + cell * .2, cell * .4, 15, 7, "#1f62b8", 0); text(friend.name.slice(0, 1).toUpperCase(), X + cell * .3, Y + cell * .2 + 8, 12, "#fff"); } });
+  const k = clamp(q.p / q.P, 0, 1); box(x - w / 2 + 10, y + h - 13, w - 20, 8, 4, "#e6d9c4", 0); if (k > .02) box(x - w / 2 + 10, y + h - 13, Math.max(8, (w - 20) * k), 8, 4, k > .5 ? "#35a855" : k > .25 ? "#f0a020" : "#d83324", 0); if (q.type === "queen") for (let i = 1; i <= 3; i++) oval(x + w / 2 - 6 - (3 - i) * 15, y - 2, 6, 6, i < q.course ? "#35a855" : i === q.course ? "#ffc533" : "#fff", 2.500);
+}
+function button(b, s, col, on) { const dy = b.hit && now - b.hit < .1 ? 3 : 0; c.globalAlpha = on ? 1 : .5; box(b.x - b.w / 2, b.y - b.h / 2 + 5, b.w, b.h, 13, INK, 0); box(b.x - b.w / 2, b.y - b.h / 2 + dy, b.w, b.h, 13, col, 3.500); text(s, b.x, b.y + dy + 1, Math.min(21, b.w / s.length * 1.55), "#fff"); c.globalAlpha = 1; }
+function flyTo(q, x, y, size) { const k = ease((now - q.at) / .2), X = lerp(q.x, x, k), Y = lerp(q.y, y, k) - Math.sin(k * Math.PI) * 26; c.save(); c.translate(X, Y); c.scale(size, size); food(q.c, now + x); c.restore(); }
+function kitchen() {
+  const st = L.stove; box(st.x, st.y, st.w, st.h, 18, "#4a4f66"); box(st.x + 8, st.y + 7, st.w - 16, 9, 4, "#6b7190", 0);
+  G.fires.forEach((f, i) => { const p = L.fires[i], r = p.r; oval(p.x, p.y + 6, r, r * .72, "#23263a"); const hot = !!f; for (let q = 0; q < 6; q++) { const a = q / 6 * TAU + now * 2, h = (hot ? 9 : 3) + Math.sin(now * 14 + q * 2) * (hot ? 4 : 1); oval(p.x + Math.cos(a) * r * .72, p.y + 7 + Math.sin(a) * r * .5, 5, h, q % 2 ? "#4aa8ff" : "#ffb52e", 0); } if (!f) { oval(p.x, p.y + 4, r * .5, r * .36, 0, 3); return; }
+    const s = fireState(f), wob = s === 1 ? Math.sin(now * 26 + i) * .8 : 0; limb(p.x + r * .7, p.y, p.x + r, p.y + 2, p.x + r * 1.12, p.y + 6, "#8a5a3c", 7); oval(p.x + wob, p.y, r * .84, r * .62, "#7f879e"); oval(p.x + wob, p.y - 2, r * .7, r * .48, "#5a6178", 0); f.c = f.c[0] + s; flyTo(f, p.x + wob, p.y - 8, r / 34);
+    const k = s === 1 ? f.t / G.cookT : s === 2 ? 1 - (f.t - G.cookT) / G.burnT : 0; c.beginPath(); c.arc(p.x, p.y, r * 1.02, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(k, .001, 1)); c.strokeStyle = s === 1 ? "#ffc533" : k > .35 ? "#5fe07a" : "#ff5a45"; c.lineWidth = 7; c.lineCap = "round"; c.stroke();
+    if (s === 2) { const b = 1 + Math.sin(now * 8) * .08; c.save(); c.translate(p.x + r * .66, p.y - r * .74); c.scale(b, b); oval(0, 0, 13, 13, "#1c7d4d", 3); line([[-5, 0], [-1, 5], [6, -5]], "#fff", 3.500); c.restore(); } if (s === 1) for (let q = 0; q < 2; q++) { const z = (now * .9 + q * .5 + i * .3) % 1; c.globalAlpha = .5 * (1 - z); oval(p.x - 8 + q * 16, p.y - 24 - z * 26, 5 + z * 7, 5 + z * 7, "#fff", 0); c.globalAlpha = 1; } });
+  G.plates.forEach((q, i) => { const p = L.plates[i], on = G.act === i && G.plates.length > 1, rx = p.w / 2 - 4, ry = p.h / 2 - 2; if (on) oval(p.x, p.y + 3, rx + 5, ry + 5, "#ffc533", 0); oval(p.x, p.y + 5, rx, ry, INK, 0); oval(p.x, p.y, rx, ry, "#fff"); oval(p.x, p.y, rx * .8, ry * .74, "#eef3fb", 0); const n = Math.max(q.length, 3), cell = Math.min(p.w * .84 / n, p.h * .82, 74), z = cell / 56; p.cell = cell; q.forEach((x, j) => flyTo(x, p.x + (j - (q.length - 1) / 2) * cell, p.y - 2, Math.min(z, 1.35))); if (!q.length) text(G.plates.length > 1 ? "Plate " + (i + 1) : "Your plate", p.x, p.y, 17, "#7f8aa3"); });
+  if (L.bin) button(L.bin, "Clear", "#7a5a86", G.plates[0].length); if (L.pass) button(L.pass, "Pass to " + friend.name.slice(0, 7), "#1f62b8", G.plates[0].length);
+  G.shelf.forEach((k, i) => { const b = L.shelf[i], dy = b.hit && now - b.hit < .12 ? 4 : 0, y = b.y - b.h / 2; box(b.x - b.w / 2, y + 5, b.w, b.h, 14, INK, 0); box(b.x - b.w / 2, y + dy, b.w, b.h, 14, isCook(k) ? "#ffd9b8" : "#fff6e2", 3.500); const z = Math.min((b.h - 28) / 48, (b.w - 12) / 54, 1.8); c.save(); c.translate(b.x, b.y + dy - 6); c.scale(z, z); food(first(k), now); c.restore(); text(isCook(k) ? "cook" : FOOD[k][0].split(" ")[1], b.x, y + b.h - Math.min(15, b.w / 8) + dy, Math.min(21, b.w / 6.2), isCook(k) ? "#a8321c" : "#6d5876"); if (!touch) text(String(i + 1), b.x - b.w / 2 + 11, y + 13 + dy, 13, "#8a7690"); });
+}
+function draw() {
+  layout(); c = g; g.clearRect(0, 0, W, H); room(); if (!G) return demo();
+  for (const q of [...G.cust].sort((a, b) => a.slot - b.slot)) { const p = spot(q), k = q.p / q.P, B = L.big * (q.type === "queen" ? .98 : 1), jump = q.st === "eat" ? Math.abs(Math.sin(q.t * 7)) * 8 : q.st === "in" || q.st === "out" || q.st === "mad" ? Math.abs(Math.sin(q.t * 13)) * 10 : 0, sh = q.shake > 0 ? Math.sin(now * 50) * 6 : k < .25 && q.st === "wait" ? Math.sin(now * 30) * 2 : 0; g.save(); g.translate(p.x + sh, p.y - jump); g.scale(B, B * (1 + Math.sin(now * 2.6 + q.id) * .012)); BODY[q.type]({ t: now + q.id, mood: q.st === "mad" ? 0 : k, joy: q.st === "out", eat: q.st === "eat", sleep: q.sleep, blink: Math.sin(now * 1.3 + q.id * 2) > .985, up: q.st === "eat" || q.st === "out" ? .8 : 0, wave: Math.sin(now * 3 + q.id), lx: 0, ly: q.st === "wait" ? .8 : 0 }); g.restore(); }
+  bench(); kitchen(); for (const q of G.cust) if (q.st === "wait") bubble(q, spot(q)); hint();
+  for (const b of bits) { g.globalAlpha = clamp(b.life * 2.5, 0, 1); if (b.s) { for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 3]]) text(b.s, b.x + dx, b.y + dy, 30, INK); text(b.s, b.x, b.y, 30, "#ffd84a"); } else oval(b.x, b.y, b.r, b.r, b.col, 2); g.globalAlpha = 1; }
+}
+function demo() { const l = ["zip", "bumble", "cinder", "queen", "snooze", "twobert", "mumbles"], n = L.wide ? 5 : 3, B = Math.min(L.big, 1.15); for (let i = 0; i < n; i++) { const x = W * (i + .5) / n, j = Math.max(0, Math.sin(now * 2 + i * 1.3)) * 14; g.save(); g.translate(x, L.counter + 14 - j); g.scale(B, B); BODY[l[i]]({ t: now + i, mood: 1, blink: Math.sin(now * 1.3 + i * 2) > .985, up: Math.max(0, Math.sin(now * 2 + i * 1.3)), wave: Math.sin(now * 3 + i), lx: 0, ly: 0 }); g.restore(); } bench(); const s = SHELF.map(k => k + (isCook(k) ? 2 : 0)), z = 1.5; for (let i = 0; i < 9; i++) { g.save(); g.translate(W * (i + .5) / 9, L.counter + 12 - (i % 2) * 3); g.scale(z * .62, z * .62); food(s[i % 8], now); g.restore(); } }
+
+/* ---------------- a helping hand on the first day. The same rule plays the game in our tests. ---------------- */
+function advice(target) {
+  const l = G.cust.filter(q => q.st === "wait"); if (!l.length) return null; const q = target && l.includes(target) ? target : l.slice().sort((a, b) => a.p - b.p)[0]; if (q.sleep) return { k: "guest", id: q.id, q }; const plate = G.plates[G.act], need = q.order.slice(); let extra = -1; plate.forEach((x, j) => { const i = need.indexOf(x.c); if (i >= 0) need.splice(i, 1); else if (extra < 0) extra = j; });
+  if (extra >= 0) return { k: "item", i: G.act, j: extra, q }; if (!need.length) return { k: "guest", id: q.id, q };
+  const fires = G.fires.map((f, i) => f && { i, k: f.c[0], s: fireState(f) }).filter(Boolean); for (const f of fires) if (need.includes(f.k + f.s) && f.s > 1) return { k: "fire", i: f.i, q };
+  const hot = need.filter(z => z[1] > 0), used = []; for (const z of hot) { const f = fires.find(f => !used.includes(f) && f.k === z[0] && f.s <= +z[1]); if (f) { used.push(f); continue; } if (G.fires.some(x => !x)) return { k: "shelf", i: G.shelf.indexOf(z[0]), q }; const junk = fires.find(x => x.s === 3 && !hot.some(z => z === x.k + 3)); if (junk) return { k: "fire", i: junk.i, q }; }
+  const cold = need.find(z => z[1] === "0"); if (cold) return { k: "shelf", i: G.shelf.indexOf(cold[0]), q }; return { k: "wait", q };
+}
+function hint() { if (G.mode !== "story" || G.day > 0 || G.served > 1 || !G.on) return; const a = advice(); if (!a) return; let p, s = ""; if (a.k === "shelf") { p = L.shelf[a.i]; s = isCook(G.shelf[a.i]) ? "Tap to cook it" : "Tap to put it on the plate"; } else if (a.k === "fire") { p = L.fires[a.i]; s = "It is ready. Take it!"; } else if (a.k === "guest") { const q = spot(a.q); p = { x: q.x, y: q.y - 60 * L.big }; s = "Tap the monster to serve"; } else if (a.k === "item") { p = L.plates[a.i]; s = "Tap wrong food to remove it"; } else { p = L.fires[Math.max(0, G.fires.findIndex(Boolean))]; s = "Wait until it is ready"; }
+  const b = Math.sin(now * 6) * 5, x = p.x, y = p.y - 34; if (a.k !== "wait") { g.beginPath(); g.arc(p.x, p.y, 40 + b, 0, TAU); g.strokeStyle = "#fff"; g.lineWidth = 6; g.stroke(); } g.font = '900 19px ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif'; const w = g.measureText(s).width + 28, X = clamp(x, w / 2 + 8, W - w / 2 - 8), Y = y - 34 + b; poly([[x - 10, Y + 15], [x + 10, Y + 15], [x, Y + 32]], INK, 0); box(X - w / 2, Y - 18, w, 36, 12, INK, 0); text(s, X, Y + 1, 19, "#fff"); }
+
+/* ---------------- loop, screens, buttons ---------------- */
+let lastT = performance.now(), slowT = performance.now();
+function run() { const n = performance.now(), dt = clamp((n - slowT) / 1000, 0, net ? 2 : .2); slowT = n; if (!G) return; let left = dt; while (left > 0 && G && G.on) { const s = Math.min(.05, left); tick(s); left -= s; } if (G) hud(); music(); if (net && G && G.boss && G.on && (dirty || n - G.sentAt > 2500) && n - G.sentAt > 180) sendState(); }
+setInterval(run, 200);
+function loop(n) { requestAnimationFrame(loop); const dt = clamp((n - lastT) / 1000, 0, .1); lastT = n; now += dt; run(); for (const b of bits) { b.life -= dt; b.x += b.vx * dt; b.y += b.vy * dt; if (!b.s) b.vy += 600 * dt; } bits = bits.filter(b => b.life > 0); draw(); }
+let toastOff = 0; function toast(s) { const e = $("toast"); e.textContent = s; e.classList.remove("go"); void e.offsetWidth; e.classList.add("go"); }
+const HEART = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C3 14 2 10.500 3.500 7 5.500 3.500 10 4 12 7.500 14 4 18.500 3.500 20.500 7 22 10.500 21 14 12 21z" fill="${on ? "#ff4d5e" : "#e3d6c6"}" stroke="#33203f" stroke-width="2.200"/></svg>`;
+let shown = ""; function hud() { const s = [G.hearts, G.coins, G.served, G.total, G.mode].join(); if (s === shown) return; shown = s; $("hearts").innerHTML = [0, 1, 2].map(i => HEART(i < G.hearts)).join(""); $("coinN").textContent = G.coins; $("leftN").textContent = G.total === Infinity ? G.served + " fed" : G.served + " / " + G.total + " fed"; }
+function show(id) { for (const s of ["menu", "story", "intro", "shop", "online", "wait", "pause", "over"]) $(s).hidden = s !== id; $("hud").hidden = !G || (!!id && id !== "pause" && id !== "over"); $("pauseBtn").hidden = !!id || !!net; if (id !== "") document.activeElement && document.activeElement.blur && document.activeElement.blur(); }
+function menu() { G = null; closeNet(); seenSize = ""; show("menu"); const d = Math.min(save.day, DAYS.length - 1); $("mDay").textContent = save.day >= DAYS.length ? "All 15 days are done!" : "Day " + (d + 1) + " of " + DAYS.length; const b = +(store.get("rush") || 0) || 0; $("mBest").textContent = b ? "It never ends. Best: " + b + " fed" : "It never ends. How long can you last?"; }
+function story() { $("days").replaceChildren(...DAYS.map((_, i) => { const b = document.createElement("button"), s = save.stars[i] || 0; b.type = "button"; b.disabled = i > save.day; b.className = i === save.day ? "next" : ""; b.append(String(i + 1)); const m = document.createElement("small"); m.textContent = i > save.day ? "locked" : "★".repeat(s) + "☆".repeat(3 - s); b.append(m); b.setAttribute("aria-label", "Day " + (i + 1) + (i > save.day ? ", locked" : ", " + s + " stars")); b.onclick = () => { sfx.tap(); intro(i); }; return b; })); show("story"); }
+let introDay = 0; function intro(i) { G = null; seenSize = ""; introDay = i; const D = DAYS[i], fresh = i ? SHELF.slice(DAYS[i - 1].food, D.food) : []; $("inT").textContent = "Day " + (i + 1); const k = $("inPic").getContext("2d"); k.clearRect(0, 0, 560, 210); c = k; const w = D.meet || (D.queen ? "queen" : i ? pick(D.who) : "bumble"); k.save(); k.translate(fresh.length ? 190 : 280, 206); k.scale(1.08, 1.08); BODY[w]({ t: 1, mood: 1, up: .5, wave: .3, lx: 0, ly: 0 }); k.restore(); fresh.forEach(q => { k.save(); k.translate(400, 116); k.scale(2.5, 2.5); food(q + (isCook(q) ? 2 : 0), 1); k.restore(); }); c = g;
+  $("inP").textContent = (i === 0 ? "Welcome to Gobbletown! Cook what the monsters ask for, put it on the plate, then tap the monster." : D.meet || D.queen ? GUESTS[w].say : D.n + " guests are coming.") + (fresh.length ? " New food: " + fresh.map(q => FOOD[q][0].toLowerCase()).join(" and ") + "!" : ""); show("intro"); }
+let shopFrom = "menu"; function shop(from) { shopFrom = from; $("purse").textContent = "You have " + save.coins + " coins."; $("goods").replaceChildren(...GOODS.map(q => { const l = own(q.k), max = l >= q.cost.length, e = document.createElement("div"), t = document.createElement("div"), b = document.createElement("button"), n = document.createElement("b"); e.className = "good"; n.textContent = q.name + (q.cost.length > 1 ? " " + Math.min(l + 1, q.cost.length) + "/" + q.cost.length : ""); t.append(n, q.text); b.type = "button"; b.textContent = max ? "You have it" : q.cost[l] + " coins"; b.disabled = max || save.coins < q.cost[l]; b.onclick = () => { if (save.coins < q.cost[l]) return; save.coins -= q.cost[l]; save.own[q.k] = l + 1; keep(); sfx.win(); shop(shopFrom); }; e.append(t, b); return e; })); show("shop"); }
+$("mStory").onclick = () => { sfx.tap(); save.day === 0 ? intro(0) : story(); }; $("inGo").onclick = () => start("story", introDay); $("mRush").onclick = () => start("rush", 0); $("mShop").onclick = () => { sfx.tap(); shop("menu"); }; $("shopBack").onclick = () => { sfx.tap(); show(shopFrom); if (shopFrom === "menu") menu(); }; $("ovShop").onclick = () => { sfx.tap(); shop("over"); };
+$("ovNext").onclick = () => { sfx.tap(); if (G.mode === "rush") return start("rush", 0); if (G.mode === "coop") return nextCoop(); G.won ? intro(Math.min(G.day + 1, DAYS.length - 1)) : start("story", G.day); };
+const LEAVE = "Leave the kitchen? Your friend will see that you left.", busy = () => !!(net && started && !gone);
+document.querySelectorAll("[data-home]").forEach(b => b.onclick = () => { sfx.tap(); busy() ? fpAsk(LEAVE, menu) : menu(); }); fpGuardArrow(busy, LEAVE, () => closeNet());
+function pause() { if (G && G.on && !net && !paused) { paused = true; show("pause"); } } $("pauseBtn").onclick = pause; $("resume").onclick = () => { paused = false; slowT = performance.now(); show(""); audio(); };
+const inBox = (p, x, y) => p && Math.abs(x - p.x) <= p.w / 2 + 3 && Math.abs(y - p.y) <= p.h / 2 + 3;
+function press(x, y) {
+  if (!G || !G.on || paused) return; for (let i = 0; i < G.shelf.length; i++) if (inBox(L.shelf[i], x, y)) return doShelf(i); if (inBox(L.pass, x, y)) { L.pass.hit = now; return doPass(); } if (inBox(L.bin, x, y)) { L.bin.hit = now; return doBin(); }
+  for (let i = 0; i < G.fires.length; i++) { const p = L.fires[i]; if (Math.hypot(x - p.x, (y - p.y) * 1.1) < p.r * 1.2) return doFire(i); }
+  for (let i = 0; i < G.plates.length; i++) { const p = L.plates[i]; if (!inBox(p, x, y)) continue; const n = G.plates[i].length, j = Math.round((x - p.x) / p.cell + (n - 1) / 2); return j >= 0 && j < n && Math.abs(x - (p.x + (j - (n - 1) / 2) * p.cell)) < p.cell * .5 ? doItem(i, j) : doPlate(i); }
+  if (y < L.counter + 26) { const q = G.cust.filter(waiting).sort((a, b) => Math.abs(spot(a).x - x) - Math.abs(spot(b).x - x))[0]; if (q && Math.abs(spot(q).x - x) < L.slots[0].w / 2 + 6) doGuest(q.id); }
+}
+cv.addEventListener("pointerdown", e => { if (e.button) return; if (e.pointerType === "touch") touch = true; audio(); press(e.clientX / S, e.clientY / S); });
+addEventListener("keydown", e => { if (!G || !G.on || /INPUT/.test(e.target.tagName) || e.repeat) return; const k = e.key.toLowerCase(); if (k === "escape" || k === "p") return paused ? $("resume").click() : pause(); if (paused) return; if (k >= "1" && k <= "8") doShelf(+k - 1); else if ("zxcv".includes(k)) doFire("zxcv".indexOf(k)); else if ("asd".includes(k)) { const q = G.cust.find(q => q.slot === "asd".indexOf(k) && waiting(q)); if (q) doGuest(q.id); } else if (k === "q") doPlate((G.act + 1) % G.plates.length); else if (k === "backspace") { e.preventDefault(); doBin(); } else if (k === "f" && net) doPass(); });
+addEventListener("blur", pause); document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); if (actx) actx.suspend(); } else if (actx && soundOn) actx.resume(); }); addEventListener("contextmenu", e => { if (e.target === cv) e.preventDefault(); });
+
+/* ---------------- online: the connection ---------------- */
+const myId = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+class Net {
+  constructor(room) { this.room = room; this.seen = new Set(); this.closed = false; this.had = false; this.line = Promise.resolve(); this.on = {}; }
+  url(p) { return `${RELAY_URL}/chess/${this.room}${p}.json`; }
+  start() {
+    this.es = new EventSource(this.url("/msgs")); this.es.onopen = () => { if (!this.closed && this.on.open) this.on.open(); }; this.es.onerror = () => { if (!this.closed && this.on.err) this.on.err(); };
+    const f = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (!m || this.closed) return;
+      if (m.path === "/") { if (m.data) Object.keys(m.data).sort().forEach(k => this.item(k, m.data[k])); else if (this.had) this.item("gone", { d: { t: "bye" } }); } else if (m.path.indexOf("/", 1) < 0) this.item(m.path.slice(1), m.data); };
+    this.es.addEventListener("put", f); this.es.addEventListener("patch", f);
+  }
+  item(key, m) { if (!m || typeof m !== "object" || this.seen.has(key)) return; this.seen.add(key); this.had = true; if (m.from !== myId && this.on.data) this.on.data(m.d); }
+  /* messages go out one after another and are tried again when the internet is weak, so nothing gets lost or mixed up */
+  send(d) { if (this.closed) return; this.line = this.line.then(async () => { for (let i = 0; i < 6; i++) { try { const r = await fetch(this.url("/msgs"), { method: "POST", body: JSON.stringify({ from: myId, d, at: Date.now() }), keepalive: true }); if (r.ok) return; } catch (e) {} if (this.closed && i) return; await new Promise(k => setTimeout(k, 400 * (i + 1))); } }); }
+  quick(d) { fetch(this.url("/msgs"), { method: "POST", body: JSON.stringify({ from: myId, d, at: Date.now() }), keepalive: true }).catch(() => {}); }
+  close(wipe) { if (this.closed) return; this.closed = true; if (this.es) this.es.close(); if (wipe) fetch(this.url(""), { method: "PUT", body: "null", keepalive: true }).catch(() => {}); }
+}
+let net = null, isHost = false, started = false, gone = false, guestId = "", pingT = 0, joinT = 0, knockT = 0, lastPong = 0, friend = { name: "Friend" }, myName = cleanName(store.get("name")), heard = new Set();
+function closeNet() { clearInterval(pingT); clearInterval(knockT); clearTimeout(joinT); const n = net, wipe = isHost, tell = started && !gone; net = null; started = false; if (!n) return; n.on = {}; if (tell) n.quick({ t: "bye" }); setTimeout(() => n.close(wipe), 500); }
+addEventListener("pagehide", () => { if (net && started && !gone) net.quick({ t: "bye" }); });
+const onMsg = t => { $("onMsg").textContent = t; }, waitMsg = t => { $("waitMsg").textContent = t; }, remember = () => { myName = cleanName($("nameIn").value); $("nameIn").value = myName; store.set("name", myName); };
+function openRoom(code, host) { closeNet(); gone = false; isHost = host; guestId = ""; heard = new Set(); net = new Net("K" + code); net.on.data = hear; net.on.err = () => { if (!started) waitMsg("Having trouble reaching the game service. Still trying…"); }; }
+$("mCoop").onclick = () => { sfx.tap(); onMsg(""); $("nameIn").value = myName; show("online"); };
+$("createBtn").onclick = () => { sfx.tap(); remember(); const A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", code = Array.from({ length: 5 }, () => A[rnd(A.length)]).join(""); openRoom(code, true); net.start(); $("waitTitle").textContent = "Waiting for your friend"; $("codeBlock").hidden = false; $("codeShow").textContent = code; $("linkShow").textContent = location.href.split(/[?#]/)[0] + "?join=" + code; $("shareBtn").hidden = !navigator.share; waitMsg("Send the code or the link to your friend. Keep this page open."); show("wait"); };
+$("copyBtn").onclick = () => { (navigator.clipboard ? navigator.clipboard.writeText($("linkShow").textContent) : Promise.reject()).then(() => waitMsg("Link copied. Send it to your friend."), () => waitMsg("Hold the link to copy it.")); };
+$("shareBtn").onclick = () => { navigator.share({ title: "Monster Kitchen", text: "Cook with me in Gobbletown! Code: " + $("codeShow").textContent, url: $("linkShow").textContent }).catch(() => {}); };
+$("waitCancel").onclick = () => { closeNet(); onMsg(""); show("online"); };
+function join(code) { code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); $("nameIn").value = $("nameIn").value || myName; if (code.length !== 5) { show("online"); return onMsg("Type the 5 letter code from your friend."); } remember(); openRoom(code, false); $("waitTitle").textContent = "Joining"; $("codeBlock").hidden = true; waitMsg("Connecting to your friend…"); show("wait"); const knock = () => { if (net && !started) net.send({ t: "join", id: myId, n: myName }); }; net.on.open = () => { if (started) return; knock(); clearInterval(knockT); knockT = setInterval(knock, 3000); }; net.start(); joinT = setTimeout(() => { if (!started) { closeNet(); show("online"); onMsg("Could not find that game. Check the code, and ask your friend to keep the game open."); } }, 14000); }
+$("joinBtn").onclick = () => join($("codeIn").value); $("codeIn").onkeydown = e => { if (e.key === "Enter") join($("codeIn").value); };
+/* the first player's phone sends how the counter looks; the other phone only shows it */
+function sendState() { G.sentAt = performance.now(); dirty = false; const r = x => Math.round(x * 10) / 10; net.send({ t: "s", q: ++G.seq, d: G.day, h: G.hearts, c: G.coins, f: G.served, m: G.came, cu: G.cust.map(q => [q.id, q.type, q.order.join(""), r(q.p), r(q.P), q.slot, q.st, r(q.t), q.sleep ? 1 : 0, q.course, r(q.hush)]), e: G.ev.map(e => [e.n, e.k, e.id, e.by || 0, e.r]), o: G.on ? 0 : 1, w: G.won ? 1 : 0, st: G.stars || 0 }); }
+const num = (x, a, b) => Number.isFinite(x) && x >= a && x <= b;
+function takeState(d) {
+  if (!Array.isArray(d.cu) || !num(d.d, 0, 99) || !num(d.q, 1, 1e9)) return; if (!G || G.mode !== "coop" || G.day !== d.d || (!G.on && !d.o && d.q < G.seenSeq)) start("coop", d.d); if (d.q <= G.seenSeq || !G.on) return; G.seenSeq = d.q; G.hearts = clamp(d.h | 0, 0, 3); G.coins = Math.max(0, d.c | 0); G.served = d.f | 0; G.came = d.m | 0; const old = G.cust;
+  G.cust = d.cu.slice(0, 3).filter(a => Array.isArray(a) && GUESTS[a[1]] && typeof a[2] === "string" && ["in", "wait", "eat", "mad", "out"].includes(a[6]) && num(a[5], 0, 2)).map(a => { const o = old.find(q => q.id === a[0]) || {}; return { id: a[0], type: a[1], order: (a[2].match(/../g) || []).filter(x => GOOD.test(x)).slice(0, 6), p: +a[3] || 0, P: Math.max(1, +a[4] || 1), slot: a[5], st: a[6], t: o.st === a[6] ? Math.max(o.t, +a[7] || 0) : +a[7] || 0, sleep: !!a[8], course: a[9] | 0, hush: +a[10] || 0, shake: o.shake || 0 }; });
+  if (old.length < G.cust.length) sfx.bell(); for (const e of Array.isArray(d.e) ? d.e : []) { if (!(e[0] > G.seenEv)) continue; G.seenEv = e[0]; const x = { k: e[1], id: e[2], by: e[3], r: e[4] }; if (x.k !== "wake" || !x.by) react(x); if (x.by && G.out[x.r]) { const it = G.out[x.r]; delete G.out[x.r]; if (x.k !== "yum") { for (const z of it) G.plates[0].length < plateMax ? G.plates[0].push(item(z, W / 2, L.counter)) : G.tray.push(z); if (x.k === "late") toast("Too late, that guest is gone"); } } }
+  if (d.o) { G.on = false; G.won = !!d.w; G.stars = clamp(d.st | 0, 0, 3); setTimeout(closing, 700, G); }
+}
+function nextCoop() { if (gone) return menu(); if (isHost) start("coop", G.won ? Math.min(G.day + 1, DAYS.length - 1) : G.day), dirty = true; else { net.send({ t: "next" }); $("ovNext").disabled = true; $("ovNext").textContent = "Waiting for " + friend.name + "…"; } }
+const once = n => { const k = String(n); if (heard.has(k)) return false; heard.add(k); return true; }, plateOf = p => (Array.isArray(p) ? p.filter(x => typeof x === "string" && GOOD.test(x)).slice(0, plateMax) : []);
+function hear(d) {
+  if (!d || typeof d !== "object" || !net) return;
+  if (d.t === "join" && isHost && typeof d.id === "string" && d.id.length < 30) { if (started && d.id !== guestId) return net.send({ t: "full", to: d.id }); net.send({ t: "start", to: d.id, n: myName }); if (!started) { guestId = d.id; begin(d.n); start("coop", 0); dirty = true; } }
+  else if (d.t === "start" && !isHost && d.to === myId && !started) { begin(d.n); start("coop", 0); } else if (d.t === "full" && d.to === myId && !started) { closeNet(); show("online"); onMsg("That kitchen already has two cooks."); }
+  else if (!started) return; else if (d.t === "s" && !isHost) takeState(d);
+  else if (d.t === "serve" && isHost && G && G.on && once("s" + d.n)) judge(d.id, plateOf(d.p), 1, d.n); else if (d.t === "wake" && isHost && G) { const q = G.cust.find(q => q.id === d.id); if (q && q.sleep) { q.sleep = false; q.nap = rand(9, 14); note("wake", q.id, 1); } }
+  else if (d.t === "hush" && isHost && G) { const q = G.cust.find(q => q.id === d.id); if (q && q.hush > 4) { q.hush = 0; q.p = Math.max(1, q.p - q.P * .1); dirty = true; } }
+  else if (d.t === "pass" && G && once("p" + d.n)) { const l = plateOf(d.p); G.tray.push(...l); if (l.length) { toast(friend.name + " passed you food"); sfx.pass(); } } else if (d.t === "next" && isHost && G && !G.on) nextCoop();
+  else if (d.t === "ping") net.quick({ t: "pong", ts: d.ts }); else if (d.t === "pong") lastPong = Date.now(); else if (d.t === "bye") left(friend.name + " left the kitchen");
+}
+function left(why) { if (gone) return; gone = true; clearInterval(pingT); if (G) G.on = false; $("ovT").textContent = "Game stopped"; $("stars").innerHTML = ""; $("ovP").textContent = why; $("ovNext").textContent = "Back to the menu"; $("ovNext").disabled = false; $("ovShop").hidden = true; const q = G; G = q; show("over"); }
+function begin(n) { clearTimeout(joinT); clearInterval(knockT); started = true; friend = { name: cleanName(n) }; lastPong = Date.now(); clearInterval(pingT); pingT = setInterval(() => { if (!net || gone) return; net.quick({ t: "ping", ts: Date.now() }); const q = Date.now() - lastPong; if (q > 60000) left(friend.name + " lost the connection"); else if (q > 16000) toast("Connection lost? Waiting…"); }, 5000); }
+
+/* ---------------- start ---------------- */
+labels(); menu(); requestAnimationFrame(loop);
+{ const j = new URLSearchParams(location.search).get("join"); if (j) { $("codeIn").value = j.toUpperCase().slice(0, 5); setTimeout(() => join(j), 150); } }
+</script>
+</body>
+</html>
