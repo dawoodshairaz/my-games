@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d1b2e">
+<title>FunFull Play Games</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: #eef6ff;
+    padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: radial-gradient(circle at 50% 0%, #1f4f82, #0d1b2e 70%) fixed;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  header { text-align: center; margin: 12px auto 28px; max-width: 640px; }
+  h1 { margin: 0; font-size: clamp(34px, 8vw, 54px); color: #ffd93b; text-shadow: 0 3px 0 #b45309; letter-spacing: 1px; }
+  header p { margin: 8px 0 0; font-size: 17px; color: #cfe3f7; }
+  #games {
+    display: grid; gap: 18px; max-width: 1000px; margin: 0 auto;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  }
+  .card {
+    position: relative; display: flex; flex-direction: column; gap: 6px; padding: 20px; border-radius: 20px;
+    color: #fff; text-decoration: none; background: var(--c);
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.2), inset 0 2px 0 rgba(255,255,255,.25), 0 8px 18px rgba(0,0,0,.35);
+    transition: transform .15s ease, filter .15s ease;
+  }
+  .card:hover { transform: translateY(-4px); filter: brightness(1.08); }
+  .card:active { transform: translateY(0); }
+  .card:focus-visible { outline: 4px solid #f7f769; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+  .icon { font-size: 54px; line-height: 1; }
+  .card h2 { margin: 6px 0 0; font-size: 24px; }
+  .card p { margin: 0; font-size: 15px; line-height: 1.4; opacity: .95; flex: 1; }
+  .play { margin-top: 10px; align-self: flex-start; background: rgba(0,0,0,.28); padding: 9px 18px; border-radius: 12px; font-weight: 700; }
+  .badge { position: absolute; top: 14px; right: 14px; background: #ffd93b; color: #4a2a00; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; letter-spacing: .5px; }
+  footer { text-align: center; margin-top: 32px; font-size: 14px; line-height: 1.6; color: #9fbbd6; }
+  footer strong { color: #cfe3f7; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>FunFull Play Games</h1>
+    <p>Pick a game and play. Everything works on a PC and on a phone.</p>
+  </header>
+
+  <main id="games"></main>
+  <footer>Developer: <strong>Dawood</strong>. He likes to develop &amp; play games and let his friends have fun as well.</footer>
+
+<script>
+/* ============================================================
+   YOUR GAMES LIST
+   - The games show on the page in the SAME ORDER as this list.
+     First line = first card. To move a game, cut its line and paste it somewhere else.
+   - To add a new game, copy one line, paste it where you want the game to appear,
+     and change the words inside the quotes.
+   - file:  the name of the game's file (for example "snake.html")
+   - color: the card colour (any colour code, like "#3b82f6")
+   - isNew: true shows a yellow NEW badge. Delete that part when the game is not new anymore.
+   ============================================================ */
+const GAMES = [
+  { file: "capevelocity.html", icon: "🏎️", title: "Cape Velocity", text: "Realistic 3D street racing. Beat five rivals by the sea, in the mountains and in a rainy night city. Nitro, drifts and four cars.", isNew: true, color: "#c42a0a" },
+  { file: "hatnapped.html", icon: "🎩", title: "Hatnapped!", text: "Your kite took the station master's hat! Dodge trains, jump, roll and ride boards, while he chases you with his goose.", isNew: true, color: "#e2354a" },
+  { file: "gtrworld.html", icon: "🌍", title: "GTR World", text: "Choose one of 21 real cities, like New York, Paris, London, Tokyo, Riyadh or Lahore. Take a car, taxi, bus or rickshaw and drive.", isNew: true, color: "#1f5f8a" },
+  { file: "ironsignal.html", icon: "🤖", title: "Iron Signal", text: "Realistic 3D robot shooter. Fight with your squad in a harbour and a snowy radar base. Five guns, team matches and waves.", isNew: true, color: "#3d5a4a" },
+  { file: "swingle.html", icon: "🧦", title: "Swingle!", text: "A floppy sock lost his twin. Hold to swing on yarn, let go to fly, and find him. 30 levels, one button.", isNew: true, color: "#ef4b3f" },
+  { file: "moonkick.html", icon: "🌙", title: "Moonkick!", text: "Football with moon buggies. Drive, jump and fly, and knock the moon ball into the net. Bots or a friend online.", isNew: true, color: "#7a3fc0" },
+  { file: "wavecraft.html", icon: "🌊", title: "Wavecraft", text: "Dig, build and craft on your own 3D islands, surf the waves and light the old lighthouse.", isNew: true, color: "#0f8fa0" },
+  { file: "hushaboing.html", icon: "🌙", title: "Hushaboing!", text: "Launch fluffy, sleepy monsters, knock down the forts and put the noisy alarm clocks to sleep.", isNew: true, color: "#5a3d9c" },
+  { file: "pocketplanet.html", icon: "🪐", title: "Orbi's Pocket Planet", text: "Grow a tiny 3D planet with grass, water, trees and houses. 16 animals are looking for a home.", isNew: true, color: "#17606c" },
+  { file: "turbotoys.html", icon: "🏎️", title: "Turbo Toys", text: "Race silly toy cars through a giant house in 3D. Drift, jump and use surprises, alone or with a friend online.", isNew: true, color: "#c8371f" },
+  { file: "monsterkitchen.html", icon: "🍳", title: "Monster Kitchen", text: "Cook silly food for hungry monsters. 15 days, an endless rush, or cook with a friend online.", isNew: true, color: "#1c7d4d" },
+  { file: "dinorun.html", icon: "🦕", title: "Tango's Wild Run", text: "Run, jump and duck with a baby dinosaur through five colourful worlds. Collect fruit to unlock new dinosaurs.", isNew: true, color: "#c2570c" },
+  { file: "rockpaperscissors.html", icon: "✌️", title: "Rock Paper Scissors", text: "Rock, paper, scissors, shoot! Beat three bots or play a friend online with big 3D hands.", isNew: true, color: "#0b7f75" },
+  { file: "revenge.html", icon: "🥾", title: "The Revenge", text: "Make a silly villain and get even in a funny 3D fight. Beat six villains, then their king.", isNew: true, color: "#b8301f" },
+  { file: "dolphin.html", icon: "🐬", title: "Miko's Lagoon", text: "Swim, leap and flip as a dolphin in 3D. Throw the ball through the hoops.", isNew: true, color: "#0891b2" },
+  { file: "tictactoe.html", icon: "⭕", title: "Tic Tac Toe", text: "Play a bot, a friend on the same device, or someone online. Quick match or invite a friend.", color: "#ec4899" },
+  { file: "brawl.html",  icon: "🥊", title: "Brawl Arena",   text: "3D fighting: punch, kick and use your power move. Fight a bot on three levels.", color: "#dc2626" },
+  { file: "storm.html",  icon: "🤖", title: "Storm Builder", text: "Fight the Grumps, or play against a friend online. Build walls and shoot in 3D.", color: "#7c3aed" },
+  { file: "chess.html",  icon: "♟️", title: "Chess",         text: "Play against a beginner, mid or advanced bot. Choose White or Black.", color: "#2f7de1" },
+  { file: "jigsaw.html", icon: "🧩", title: "Jigsaw Puzzle", text: "100 pictures, or use your own photo. Drag the pieces into place.", color: "#22b573" },
+  { file: "2048.html",   icon: "🔢", title: "2048",          text: "Slide and join the numbers to make 2048.", color: "#f59e0b" },
+  { file: "snake.html",  icon: "🐍", title: "Snake",         text: "Eat, grow and don't hit the wall or yourself.", color: "#16a34a" },
+];
+
+const list = document.getElementById("games");
+for (const game of GAMES) {
+  const card = document.createElement("a");
+  card.className = "card";
+  card.href = game.file;
+  card.style.setProperty("--c", game.color);
+  card.innerHTML = `${game.isNew ? '<span class="badge">NEW</span>' : ""}
+    <div class="icon" aria-hidden="true"></div><h2></h2><p></p><span class="play">Play ▶</span>`;
+  card.querySelector(".icon").textContent = game.icon;
+  card.querySelector("h2").textContent = game.title;
+  card.querySelector("p").textContent = game.text;
+  list.appendChild(card);
+}
+</script>
+</body>
+</html>
